@@ -126,7 +126,7 @@ internal fun copyDocument(context: Context, source: DocumentFile, destination: D
     return copyNode(source, destination, 0)
 }
 
-private fun toPersianDigits(value: String): String = buildString(value.length) {
+internal fun toPersianDigits(value: String): String = buildString(value.length) {
     value.forEach { character ->
         append(if (character in '0'..'9') "۰۱۲۳۴۵۶۷۸۹"[character - '0'] else character)
     }
