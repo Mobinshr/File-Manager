@@ -149,9 +149,9 @@ private data class CachedDocumentMetadata(
 )
 
 private const val MAX_DOCUMENT_METADATA_ENTRIES = 20_000
-private val documentMetadataCache = ConcurrentHashMap<String, CachedDocumentMetadata>()
+internal val documentMetadataCache = ConcurrentHashMap<String, CachedDocumentMetadata>()
 
-private fun cacheDocumentMetadata(file: DocumentFile) {
+internal fun cacheDocumentMetadata(file: DocumentFile) {
     val key = file.uri.toString()
     if (!documentMetadataCache.containsKey(key) && documentMetadataCache.size >= MAX_DOCUMENT_METADATA_ENTRIES) {
         // Cached values are an optimization only; clearing them never invalidates SAF access.
@@ -179,8 +179,8 @@ internal fun cachedIsDirectory(file: DocumentFile): Boolean =
 internal fun cachedMimeType(file: DocumentFile): String =
     cachedMetadata(file)?.mimeType ?: runCatching { file.type }.getOrNull().orEmpty()
 
-private fun cachedLength(file: DocumentFile): Long =
+internal fun cachedLength(file: DocumentFile): Long =
     cachedMetadata(file)?.size ?: 0L
 
-private fun cachedLastModified(file: DocumentFile): Long =
+internal fun cachedLastModified(file: DocumentFile): Long =
     cachedMetadata(file)?.lastModified ?: 0L
