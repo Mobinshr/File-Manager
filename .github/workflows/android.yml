@@ -42,6 +42,8 @@ jobs:
       - name: Install Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Run file manager model tests
+        run: gradle :app:testDebugUnitTest
       - name: Compile Kotlin source before signing
         run: gradle :app:compileReleaseKotlin
       - name: Restore and verify stable signing key

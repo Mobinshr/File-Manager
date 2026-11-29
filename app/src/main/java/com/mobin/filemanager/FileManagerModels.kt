@@ -29,5 +29,5 @@ internal enum class SortMode(val label: String) {
 }
 internal data class StorageInfo(val total: Long, val free: Long) {
     val used: Long get() = (total - free).coerceAtLeast(0L)
-    val fraction: Float get() = if (total > 0L) used.toFloat() / total.toFloat() else 0f
+    val fraction: Float get() = if (total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
 }
