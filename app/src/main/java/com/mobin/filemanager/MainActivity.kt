@@ -63,27 +63,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class AppScreen(val label: String) {
-    HOME("خانه"), FILES("فایل‌ها"), FAVORITES("علاقه‌مندی‌ها"), SETTINGS("تنظیمات")
-}
-private enum class FileCategory(val label: String, val icon: ImageVector) {
-    ALL("همه فایل‌ها", Icons.Default.FolderOpen),
-    FOLDERS("پوشه‌ها", Icons.Default.Folder),
-    IMAGES("تصاویر", Icons.Default.Image),
-    VIDEOS("ویدئوها", Icons.Default.Movie),
-    AUDIO("موسیقی", Icons.Default.MusicNote),
-    DOCUMENTS("اسناد", Icons.Default.Description),
-    APK("برنامه‌ها", Icons.Default.Android),
-    ARCHIVES("فشرده", Icons.Default.Archive)
-}
-private enum class SortMode(val label: String) {
-    NAME("نام"), SIZE("حجم"), DATE("آخرین تغییر"), TYPE("نوع فایل")
-}
-private data class StorageInfo(val total: Long, val free: Long) {
-    val used: Long get() = (total - free).coerceAtLeast(0L)
-    val fraction: Float get() = if (total > 0L) used.toFloat() / total.toFloat() else 0f
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun FileManagerApp() {
