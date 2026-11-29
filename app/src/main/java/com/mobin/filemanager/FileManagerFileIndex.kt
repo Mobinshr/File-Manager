@@ -140,7 +140,7 @@ internal fun fileIcon(file: DocumentFile): ImageVector = when {
     else -> Icons.Default.InsertDriveFile
 }
 
-private data class CachedDocumentMetadata(
+internal data class CachedDocumentMetadata(
     val name: String,
     val isDirectory: Boolean,
     val mimeType: String,
