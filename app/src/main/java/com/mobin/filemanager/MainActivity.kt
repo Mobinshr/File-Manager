@@ -933,4 +933,3 @@ private fun FileManagerApp() {
     }
 }
 
-@Composable
