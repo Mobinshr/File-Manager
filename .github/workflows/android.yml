@@ -115,7 +115,7 @@ jobs:
 
       - name: Build optimized release APK
         run: gradle :app:assembleRelease
-      - name: Apply permanent Mobin Apps V2/V3 signature
+      - name: Apply permanent Mobin Apps V3 signature
         shell: bash
         run: |
           set -euo pipefail
@@ -126,8 +126,8 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --key-pass env:ANDROID_KEY_PASSWORD \
             --min-sdk-version 29 \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
+            --v1-signing-enabled false \
+            --v2-signing-enabled false \
             --v3-signing-enabled true \
             --out "$RUNNER_TEMP/file-manager-signed.apk" \
             "$APK"
@@ -143,7 +143,6 @@ jobs:
           test -n "$VERSION_NAME"
           VERIFY_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 29 "$APK" 2>&1)"
           echo "$VERIFY_OUTPUT"
-          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
           KEY_SHA1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
           APK_SHA1="$(awk '/certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$VERIFY_OUTPUT")"
