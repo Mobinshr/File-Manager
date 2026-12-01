@@ -29,7 +29,7 @@ internal fun isEditableTextFile(file: DocumentFile): Boolean =
 
 internal fun safeArchiveSegment(value: String): String {
     val cleaned = value
-        .filterNot { it == '/' || it == '\\\\' || it == '\\u0000' || it == ':' }
+        .filterNot { it == '/' || it == '\\' || it == '\u0000' || it == ':' }
         .trim()
         // A parent-traversal prefix must never survive as part of an archive name.
         .removePrefix("..")
