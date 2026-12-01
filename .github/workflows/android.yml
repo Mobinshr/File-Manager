@@ -46,27 +46,54 @@ jobs:
         run: gradle :app:testDebugUnitTest
       - name: Compile Kotlin source before signing
         run: gradle :app:compileReleaseKotlin
-      - name: Restore and verify stable signing key
+      - name: Restore permanent Mobin Apps signing key
         env:
-          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          MOBIN_APPS_SIGNING_BUNDLE: ${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
+        shell: bash
         run: |
           set -euo pipefail
-          EXPECTED_SHA1="85EFC050123C89D9DA54763C70E6359DE107EAB2"
-          if [ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
-            echo "::error::Add the repository Actions secret ANDROID_DEBUG_KEYSTORE_BASE64 using the same stable keystore as HTML Editor and Scanner."
-            exit 1
-          fi
-          mkdir -p "$HOME/.android"
-          printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-          chmod 600 "$HOME/.android/debug.keystore"
-          ACTUAL_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
-          if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
-            echo "::error::Signing key mismatch. Use the same stable debug keystore as HTML Editor and Scanner."
-            echo "Expected certificate SHA-1: $EXPECTED_SHA1"
-            echo "Found certificate SHA-1: $( [ -n "$ACTUAL_SHA1" ] && echo "$ACTUAL_SHA1" || echo missing )"
-            exit 1
-          fi
-          echo "Stable signing certificate verified: $ACTUAL_SHA1"
+          python - <<'PY'
+          import base64, os, re
+          from pathlib import Path
+
+          bundle = os.environ.get("MOBIN_APPS_SIGNING_BUNDLE", "")
+          if not bundle.strip():
+              raise SystemExit("Missing MOBIN_APPS_SIGNING_BUNDLE repository secret")
+
+          def read_value(name):
+              pattern = rf"(?m)^{re.escape(name)}\s*\r?\n([\s\S]*?)(?=\r?\n[A-Z][A-Z0-9_]+\s*\r?\n|\Z)"
+              match = re.search(pattern, bundle)
+              if not match:
+                  raise SystemExit(f"Bundle is missing {name}")
+              value = match.group(1).strip()
+              if not value:
+                  raise SystemExit(f"Bundle has an empty {name}")
+              return value
+
+          encoded = re.sub(r"\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
+          keystore = base64.b64decode(encoded, validate=True)
+          if not keystore:
+              raise SystemExit("Decoded keystore is empty")
+
+          path = Path(os.environ["RUNNER_TEMP"]) / "mobin-apps-release.jks"
+          path.write_bytes(keystore)
+          path.chmod(0o600)
+          values = {
+              "ANDROID_KEYSTORE_PATH": str(path),
+              "ANDROID_KEYSTORE_PASSWORD": read_value("ANDROID_KEYSTORE_PASSWORD"),
+              "ANDROID_KEY_ALIAS": read_value("ANDROID_KEY_ALIAS"),
+              "ANDROID_KEY_PASSWORD": read_value("ANDROID_KEY_PASSWORD"),
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for key, value in values.items():
+                  if "\n" in value or "\r" in value:
+                      raise SystemExit(f"Invalid multiline value for {key}")
+                  env_file.write(f"{key}={value}\n")
+          print("Mobin Apps signing bundle parsed and keystore restored.")
+          PY
+          keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "Permanent Mobin Apps signing key validated."
+
       - name: Build optimized release APK
         run: gradle :app:assembleRelease
       - name: Verify APK package, version, minimum Android and signature
@@ -79,6 +106,10 @@ jobs:
           test -n "$VERSION_CODE"
           test -n "$VERSION_NAME"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          KEY_SHA1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
+          APK_SHA1="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-1 digest:/ { gsub(":", "", $2); print toupper($2); exit }')"
+          test -n "$KEY_SHA1"
+          test "$APK_SHA1" = "$KEY_SHA1"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/file-manager-badging.txt
           grep -F "package: name='com.mobin.tigerfiles' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" /tmp/file-manager-badging.txt
           grep -F "sdkVersion:'29'" /tmp/file-manager-badging.txt
