@@ -5,8 +5,8 @@ A native Android file manager built with Kotlin and Jetpack Compose.
 ## App details
 
 - **Current release:** 0.9.9 (versionCode 28)  
-- **Release tag:** `v0.9.9`  
-- **Release APK:** `file-manager-v0.9.9.apk`
+**Release tag:** `v0.9.9`  
+**Release APK:** `file-manager-v0.9.9.apk`
 
 - Application name: **File Manager**
 - Android application ID: `com.mobin.tigerfiles` (kept stable so existing installations can receive updates)
