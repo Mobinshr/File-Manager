@@ -27,7 +27,7 @@ internal fun isEditableTextFile(file: DocumentFile): Boolean =
     !cachedIsDirectory(file) &&
         cachedName(file).substringAfterLast('.', "").lowercase(Locale.ROOT) in EDITABLE_TEXT_EXTENSIONS
 
-private fun safeArchiveSegment(value: String): String {
+internal fun safeArchiveSegment(value: String): String {
     val cleaned = value
         .filterNot { it == '/' || it == '\\' || it == '\u0000' || it == ':' }
         .trim()
