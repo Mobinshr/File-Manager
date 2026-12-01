@@ -12,8 +12,8 @@ android {
         applicationId = "com.mobin.tigerfiles"
         minSdk = 29
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.9.8"
+        versionCode = 28
+        versionName = "0.9.9"
     }
 
     signingConfigs {

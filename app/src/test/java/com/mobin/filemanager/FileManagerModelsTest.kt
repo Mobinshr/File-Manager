@@ -16,6 +16,7 @@ class FileManagerModelsTest {
         assertEquals(75L, StorageInfo(total = 100L, free = 25L).used)
         assertEquals(0L, StorageInfo(total = 100L, free = 150L).used)
         assertEquals(100L, StorageInfo(total = 100L, free = -10L).used)
+        assertEquals(0L, StorageInfo(total = -100L, free = 10L).used)
     }
 
     @Test
@@ -32,6 +33,7 @@ class FileManagerModelsTest {
         assertEquals("report.pdf", safeArchiveSegment("report.pdf"))
         assertEquals("sub folder", safeArchiveSegment("sub folder"))
         assertEquals("secret.txt", safeArchiveSegment("../secret.txt"))
+        assertEquals("secret.txt", safeArchiveSegment("..\\\\secret.txt"))
         assertEquals("folderfile.html", safeArchiveSegment("folder/file.html"))
         assertEquals("folderfile.html", safeArchiveSegment("folder\\\\file.html"))
         assertEquals("item", safeArchiveSegment(".."))

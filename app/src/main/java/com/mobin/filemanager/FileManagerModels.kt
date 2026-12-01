@@ -28,6 +28,10 @@ internal enum class SortMode(val label: String) {
     NAME("نام"), SIZE("حجم"), DATE("آخرین تغییر"), TYPE("نوع فایل")
 }
 internal data class StorageInfo(val total: Long, val free: Long) {
-    val used: Long get() = (total - free).coerceAtLeast(0L)
-    val fraction: Float get() = if (total > 0L) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    private val safeTotal: Long get() = total.coerceAtLeast(0L)
+    private val safeFree: Long get() = free.coerceIn(0L, safeTotal)
+
+    val used: Long get() = safeTotal - safeFree
+    val fraction: Float get() =
+        if (safeTotal > 0L) used.toFloat() / safeTotal.toFloat() else 0f
 }
