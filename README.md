@@ -4,12 +4,12 @@ A native Android file manager built with Kotlin and Jetpack Compose.
 
 ## App details
 
-- **Current release:** 0.9.7 (versionCode 26)
+- **Current release:** 0.9.8 (versionCode 27)
 
 - Application name: **File Manager**
 - Android application ID: `com.mobin.tigerfiles` (kept stable so existing installations can receive updates)
 - Kotlin namespace: `com.mobin.filemanager`
-- Version: **0.9.1**
+- Version: **0.9.8**
 - Minimum Android: **Android 10 (API 29)**
 - Target SDK: 35
 - Persian RTL interface with automatic system light/dark theme
@@ -40,6 +40,10 @@ A native Android file manager built with Kotlin and Jetpack Compose.
 - Create new folders and empty text/code files
 - Select all visible items and navigate through clickable folder breadcrumbs
 - Safer recursive folder copy with self/descendant-copy protection
+
+## Automated quality checks
+
+GitHub Actions runs JVM unit tests and release compilation before publishing. Current tests cover storage-usage boundaries, MIME detection, Persian number formatting, byte-size formatting, and archive path-segment sanitization. ZIP extraction still needs device-level verification against real Storage Access Framework providers and deliberately malformed archives.
 
 ## Build and signing
 
