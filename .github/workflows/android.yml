@@ -183,7 +183,7 @@ jobs:
         with:
           name: File-Manager-APK
           path: release-assets
-      - name: Publish versioned release
+      - name: Publish single-APK release
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -194,16 +194,20 @@ jobs:
           test -n "$VERSION_NAME"
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
-          APK_NAME="file-manager-v${VERSION_NAME}.apk"
-          cp release-assets/app-release.apk "release-assets/$APK_NAME"
 
-          NOTES=$(printf "File Manager versioned Android release.\n\nWhat's new:\n- Automatically removes the downloaded APK after Android confirms a successful update.\n- Keeps APK integrity verification and installation through Android's official package installer.\n\nApp version: %s\nVersion code: %s\nPackage: com.mobin.tigerfiles\nMinimum Android: 10 (API 29)\nRelease tag: %s\nAPK file: %s\nCompatibility asset: app-release.apk\nCommit: %s" "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$APK_NAME" "$GITHUB_SHA")
+          NOTES=$(printf "File Manager Android release.\n\nWhat's new:\n- Automatically removes the downloaded APK after Android confirms a successful update.\n- Keeps APK integrity verification and installation through Android's official package installer.\n\nApp version: %s\nVersion code: %s\nPackage: com.mobin.tigerfiles\nMinimum Android: 10 (API 29)\nRelease tag: %s\nAPK file: app-release.apk\nCommit: %s" "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$GITHUB_SHA")
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/app-release.apk "release-assets/$APK_NAME" --repo "$REPOSITORY" --clobber
+            while IFS= read -r asset; do
+              [ -z "$asset" ] && continue
+              if [[ "$asset" == *.apk && "$asset" != "app-release.apk" ]]; then
+                gh release delete-asset "$TAG" "$asset" --repo "$REPOSITORY" --yes
+              fi
+            done < <(gh release view "$TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')
+            gh release upload "$TAG" release-assets/app-release.apk --repo "$REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$REPOSITORY" --title "File Manager $TAG" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" release-assets/app-release.apk "release-assets/$APK_NAME" \
+            gh release create "$TAG" release-assets/app-release.apk \
               --repo "$REPOSITORY" \
               --title "File Manager $TAG" \
               --notes "$NOTES" \
