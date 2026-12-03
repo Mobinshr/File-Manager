@@ -4,9 +4,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val sentryDsn = (project.findProperty("SENTRY_DSN") as String?)
-    ?: System.getenv("SENTRY_DSN").orEmpty()
-
 android {
     namespace = "com.mobin.filemanager"
     compileSdk = 35
@@ -17,7 +14,6 @@ android {
         targetSdk = 35
         versionCode = 28
         versionName = "0.9.9"
-        buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
     }
 
     buildFeatures {
@@ -67,7 +63,6 @@ android {
 }
 
 dependencies {
-    implementation("io.sentry:sentry-android:8.66.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.documentfile:documentfile:1.0.1")
