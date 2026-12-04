@@ -192,7 +192,7 @@ jobs:
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
 
-          NOTES=$(printf "File Manager Android release.\n\nWhat's new:\n- Automatically removes the downloaded APK after Android confirms a successful update.\n- Keeps APK integrity verification and installation through Android's official package installer.\n\nApp version: %s\nVersion code: %s\nPackage: com.mobin.tigerfiles\nMinimum Android: 10 (API 29)\nRelease tag: %s\nAPK file: app-release.apk\nCommit: %s" "$VERSION_NAME" "$VERSION_CODE" "$TAG" "$GITHUB_SHA")
+          NOTES=$(printf '%s\nApp version: %s\nVersion code: %s\nPackage: com.mobin.tigerfiles\nMinimum Android: 10 (API 29)\nCommit: %s' '- پنجرهٔ به‌روزرسانی داخلی ساده‌تر شد و اکنون فقط فهرست تغییرات نسخه را نمایش می‌دهد.' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA")
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do

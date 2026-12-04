@@ -927,7 +927,6 @@ private fun FileManagerApp() {
     if (showUpdateDialog && updateInfo != null) {
         AppUpdateDialog(
             info = updateInfo!!,
-            currentVersionName = currentVersionName,
             onDismiss = { showUpdateDialog = false }
         )
     }
