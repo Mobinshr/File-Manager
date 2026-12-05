@@ -108,7 +108,7 @@ internal fun createDocumentFile(
     displayName: String
 ): DocumentFile? {
     if (displayName.isBlank() || displayName == "." || displayName == ".." ||
-        displayName.contains('/') || displayName.contains('\\\\')
+        displayName.contains('/') || displayName.contains('\\')
     ) return null
 
     if (parent.uri.scheme == "file") {
