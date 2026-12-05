@@ -59,7 +59,7 @@ internal fun createZipArchive(
     if (sources.isEmpty()) return null
     val base = requestedName.trim().removeSuffix(".zip").ifBlank { "FileManager_Archive" }
     val outputName = uniqueNameInFolder(destination, "$base.zip")
-    val outputFile = destination.createFile("application/zip", outputName) ?: return null
+    val outputFile = createDocumentFile(destination, "application/zip", outputName) ?: return null
 
     return try {
         val rawOutput = openDocumentOutputStream(context, outputFile.uri, "w")
@@ -190,7 +190,7 @@ internal fun extractZipArchive(
                         }
                     } else {
                         val outputName = uniqueNameInFolder(parent, leaf)
-                        val outputFile = parent.createFile(mimeForExtractedName(outputName), outputName)
+                        val outputFile = createDocumentFile(parent, mimeForExtractedName(outputName), outputName)
                             ?: throw IOException("Cannot create extracted file")
                         val output = openDocumentOutputStream(context, outputFile.uri, "w")
                             ?: throw IOException("Cannot open extracted file")
