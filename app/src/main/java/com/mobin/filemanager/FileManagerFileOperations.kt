@@ -6,6 +6,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -96,6 +97,34 @@ internal fun openDocumentOutputStream(context: Context, uri: Uri, mode: String =
     if (uri.scheme == "file") uri.path?.let { FileOutputStream(it, mode == "wa") }
     else context.contentResolver.openOutputStream(uri, mode)
 
+/**
+ * Creates a document using its exact requested name. Raw file-backed DocumentFile
+ * implementations append an extension derived from MIME type, even when the name
+ * already includes one; SAF providers receive the original MIME type and display name.
+ */
+internal fun createDocumentFile(
+    parent: DocumentFile,
+    mimeType: String,
+    displayName: String
+): DocumentFile? {
+    if (displayName.isBlank() || displayName == "." || displayName == ".." ||
+        displayName.contains('/') || displayName.contains('\\\\')
+    ) return null
+
+    if (parent.uri.scheme == "file") {
+        val parentPath = parent.uri.path ?: return null
+        val target = File(parentPath, displayName)
+        if (target.exists()) return null
+        return try {
+            if (target.createNewFile()) DocumentFile.fromFile(target) else null
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    return runCatching { parent.createFile(mimeType, displayName) }.getOrNull()
+}
+
 internal fun readStorageInfo(): StorageInfo = runCatching {
     val stat = StatFs(Environment.getExternalStorageDirectory().path)
     StorageInfo(stat.totalBytes, stat.availableBytes.coerceAtMost(stat.totalBytes))
@@ -184,7 +213,7 @@ internal fun copyDocument(
             ?.takeIf { it.isNotBlank() } ?: if (directory) "پوشه" else "فایل"
         val targetName = uniqueName(parent, originalName)
         val target = if (directory) parent.createDirectory(targetName)
-            else parent.createFile(runCatching { node.type }.getOrNull().orEmpty().ifBlank { mimeFromName(originalName) }, targetName)
+            else createDocumentFile(parent, runCatching { node.type }.getOrNull().orEmpty().ifBlank { mimeFromName(originalName) }, targetName)
         target ?: throw IOException("Cannot create copy target")
 
         try {
@@ -243,7 +272,7 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
     val parent = runCatching { target.parentFile }.getOrNull() ?: return false
     val originalName = runCatching { target.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: return false
     val temporaryName = uniqueName(parent, ".$originalName.mobin-tmp")
-    val temporary = parent.createFile("application/octet-stream", temporaryName) ?: return false
+    val temporary = createDocumentFile(parent, "application/octet-stream", temporaryName) ?: return false
     val expectedDigest = sha256(content.toByteArray(Charsets.UTF_8))
     var backupName: String? = null
     var backup: DocumentFile? = null
