@@ -180,7 +180,7 @@ private fun FileManagerApp() {
                 val grants = context.contentResolver.persistedUriPermissions.map {
                     PersistedTreeGrant(it.uri.toString(), it.isReadPermission, it.isWritePermission)
                 }
-                check(hasRequiredPersistedTreeGrant(uri, grants)) { "Persisted read/write access was not granted" }
+                check(hasRequiredPersistedTreeGrant(uri.toString(), grants)) { "Persisted read/write access was not granted" }
                 val chosen = DocumentFile.fromTreeUri(context, uri)
                 check(chosen != null && chosen.exists() && chosen.canRead() && chosen.canWrite()) {
                     "Selected folder is not readable and writable"
