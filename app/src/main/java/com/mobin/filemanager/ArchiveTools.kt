@@ -62,7 +62,7 @@ internal fun createZipArchive(
     val outputFile = destination.createFile("application/zip", outputName) ?: return null
 
     return try {
-        val rawOutput = context.contentResolver.openOutputStream(outputFile.uri, "w")
+        val rawOutput = openDocumentOutputStream(context, outputFile.uri, "w")
             ?: throw IOException("Cannot open archive output")
         ZipOutputStream(BufferedOutputStream(rawOutput)).use { zip ->
             val usedPaths = HashSet<String>()
@@ -98,7 +98,7 @@ internal fun createZipArchive(
                     entryCount++
                     if (entryCount > MAX_ARCHIVE_ENTRIES) throw IOException("Too many archive entries")
                     zip.putNextEntry(ZipEntry(path))
-                    val input = context.contentResolver.openInputStream(node.uri)
+                    val input = openDocumentInputStream(context, node.uri)
                         ?: throw IOException("Cannot open source file")
                     input.use { stream ->
                         while (true) {
@@ -147,7 +147,7 @@ internal fun extractZipArchive(
     val outputFolder = destination.createDirectory(folderName) ?: return null
 
     return try {
-        val rawInput = context.contentResolver.openInputStream(archive.uri)
+        val rawInput = openDocumentInputStream(context, archive.uri)
             ?: throw IOException("Cannot open ZIP input")
         var entryCount = 0
         var extractedFiles = 0
@@ -192,7 +192,7 @@ internal fun extractZipArchive(
                         val outputName = uniqueNameInFolder(parent, leaf)
                         val outputFile = parent.createFile(mimeForExtractedName(outputName), outputName)
                             ?: throw IOException("Cannot create extracted file")
-                        val output = context.contentResolver.openOutputStream(outputFile.uri, "w")
+                        val output = openDocumentOutputStream(context, outputFile.uri, "w")
                             ?: throw IOException("Cannot open extracted file")
                         output.use { stream ->
                             while (true) {
@@ -235,10 +235,15 @@ private fun mimeForExtractedName(name: String): String = when (
     else -> "application/octet-stream"
 }
 
-private fun deleteDocumentTree(file: DocumentFile, depth: Int = 0) {
-    if (depth > MAX_ARCHIVE_DEPTH + 8) return
+internal fun deleteDocumentTree(file: DocumentFile, depth: Int = 0): Boolean {
+    if (depth > MAX_ARCHIVE_DEPTH + 8) return false
+    var childrenDeleted = true
     if (runCatching { file.isDirectory }.getOrDefault(false)) {
-        runCatching { file.listFiles().forEach { child -> deleteDocumentTree(child, depth + 1) } }
+        val children = runCatching { file.listFiles().toList() }.getOrNull() ?: return false
+        children.forEach { child ->
+            if (!deleteDocumentTree(child, depth + 1)) childrenDeleted = false
+        }
     }
-    runCatching { file.delete() }
+    val selfDeleted = runCatching { file.delete() }.getOrDefault(false)
+    return childrenDeleted && selfDeleted
 }

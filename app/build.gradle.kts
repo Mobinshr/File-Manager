@@ -12,8 +12,9 @@ android {
         applicationId = "com.mobin.tigerfiles"
         minSdk = 29
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 31
+        versionName = "1.0.2"
     }
 
     buildFeatures {
@@ -71,4 +72,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
