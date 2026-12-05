@@ -79,7 +79,8 @@ class FileManagerInstrumentedTest {
         val targetFile = File(testRoot, "sample.txt").apply { writeText("نسخه قبلی") }
         val target = DocumentFile.fromFile(targetFile)
 
-        assertTrue(safeReplaceTextDocument(context, target, "نسخه جدید و تأییدشده"))
+        assertTrue("Safe text replacement should succeed for local file URIs", safeReplaceTextDocument(context, target, "نسخه جدید و تأییدشده"))
+        assertEquals("sample.txt", targetFile.name)
         assertEquals("نسخه جدید و تأییدشده", targetFile.readText(Charsets.UTF_8))
         assertTrue(testRoot.listFiles().orEmpty().none {
             it.name.contains("mobin-tmp") || it.name.contains("mobin-backup")
@@ -99,6 +100,7 @@ class FileManagerInstrumentedTest {
             "test.zip"
         )
         assertNotNull(archive)
+        assertEquals("test.zip", archive!!.name)
 
         val extracted = extractZipArchive(
             context,
@@ -106,7 +108,8 @@ class FileManagerInstrumentedTest {
             DocumentFile.fromFile(destination)
         )
         assertNotNull(extracted)
-        assertEquals("zip round trip", File(extracted!!.first.uri.path!!, "source/hello.txt").readText())
+        assertEquals("test", extracted!!.first.name)
+        assertEquals("zip round trip", File(extracted.first.uri.path!!, "source/hello.txt").readText())
     }
 
     @Test
