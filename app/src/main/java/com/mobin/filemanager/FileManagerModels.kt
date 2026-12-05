@@ -37,8 +37,8 @@ internal data class StorageInfo(val total: Long, val free: Long) {
 }
 
 internal fun compareVersionNames(first: String, second: String): Int {
-    val a = Regex("""\\d+""").findAll(first).mapNotNull { it.value.toLongOrNull() }.toList()
-    val b = Regex("""\\d+""").findAll(second).mapNotNull { it.value.toLongOrNull() }.toList()
+    val a = Regex("""\d+""").findAll(first).mapNotNull { it.value.toLongOrNull() }.toList()
+    val b = Regex("""\d+""").findAll(second).mapNotNull { it.value.toLongOrNull() }.toList()
     for (index in 0 until maxOf(a.size, b.size)) {
         val left = a.getOrElse(index) { 0L }
         val right = b.getOrElse(index) { 0L }
