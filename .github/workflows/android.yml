@@ -171,12 +171,12 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
+          # Ask apksigner to emit all legacy schemes; the APK manifest remains minSdk 29.
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
             --ks "$ANDROID_KEYSTORE_PATH" \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --key-pass env:ANDROID_KEY_PASSWORD \
-            # Ask apksigner to emit all legacy schemes; the APK manifest remains minSdk 29.
             --min-sdk-version 23 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
