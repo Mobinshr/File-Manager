@@ -41,17 +41,7 @@ jobs:
       - name: Verify Gradle release metadata
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_REF: ${{ github.event.pull_request.head.sha || github.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "${BASE_REF:-}" ] && [ -n "${HEAD_REF:-}" ] && ! git diff --quiet "$BASE_REF" "$HEAD_REF" -- app/build.gradle.kts; then
-            python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --base-ref "$BASE_REF"
-          else
-            # Workflow-only or docs-only PRs must validate syntax without requiring
-            # an artificial app version bump.
-            python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts
-          fi
+        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --base-ref "$BASE_REF"
       - name: Test release metadata validator
         run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
       - name: Run test and compile check 1
