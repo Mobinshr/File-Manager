@@ -12,7 +12,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.ui.graphics.vector.ImageVector
 
 internal enum class AppScreen(val label: String) {
-    HOME("خانه"), FILES("فایل‌ها"), FAVORITES("علاقه‌مندی‌ها"), SETTINGS("تنظیمات")
+    HOME("مرور"), FILES("فایل‌ها"), FAVORITES("علاقه‌مندی‌ها"), SETTINGS("من"), RECENT("اخیر")
 }
 internal enum class FileCategory(val label: String, val icon: ImageVector) {
     ALL("همه فایل‌ها", Icons.Default.FolderOpen),
