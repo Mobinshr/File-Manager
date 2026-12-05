@@ -66,9 +66,12 @@ jobs:
         run: gradle :app:assembleDebug
       - name: Run Android 10 instrumented file-operation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 29
           target: default
           arch: x86_64
           disable-animations: true
+          emulator-boot-timeout: 900
           script: gradle :app:connectedDebugAndroidTest
