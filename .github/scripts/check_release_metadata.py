@@ -84,11 +84,17 @@ def main() -> int:
             raise ValueError("--apk-prefix must be a lowercase hyphenated slug")
         previous = read_previous_metadata(gradle_path, args.base_ref)
         if previous is not None:
-            validate_version_bump(current, previous)
-            print(
-                f"Version bump verified: {previous[0]} ({previous[1]}) -> "
-                f"{current[0]} ({current[1]})."
-            )
+            if current == previous:
+                print(
+                    f"Release metadata unchanged: {current[0]} "
+                    f"(versionCode {current[1]}); no version bump is required."
+                )
+            else:
+                validate_version_bump(current, previous)
+                print(
+                    f"Version bump verified: {previous[0]} ({previous[1]}) -> "
+                    f"{current[0]} ({current[1]})."
+                )
         else:
             print("No prior Gradle metadata commit was available; syntax and positive versionCode verified.")
         print(f"Gradle application metadata verified: {current[0]} (versionCode {current[1]}).")
