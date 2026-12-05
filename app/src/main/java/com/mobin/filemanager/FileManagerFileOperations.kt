@@ -269,7 +269,13 @@ internal fun copyDocument(
  * Providers without rename support fail closed and keep the original file intact.
  */
 internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, content: String): Boolean {
-    val parent = runCatching { target.parentFile }.getOrNull() ?: return false
+    // DocumentFile.fromFile() creates a root wrapper without a parent reference.
+    // Recover the real filesystem parent for file:// documents; SAF keeps its provider parent.
+    val parent = if (target.uri.scheme == "file") {
+        target.uri.path?.let { File(it).parentFile?.let(DocumentFile::fromFile) }
+    } else {
+        runCatching { target.parentFile }.getOrNull()
+    } ?: return false
     val originalName = runCatching { target.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: return false
     val temporaryName = uniqueName(parent, ".$originalName.mobin-tmp")
     val temporary = createDocumentFile(parent, "application/octet-stream", temporaryName) ?: return false
