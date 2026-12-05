@@ -517,7 +517,7 @@ private fun FileManagerApp() {
                             break
                         }
                         completed++
-                        if (moving && !runCatching { deleteDocumentTree(source) }.getOrDefault(false)) {
+                        if (moving && !runCatching { source.delete() }.getOrDefault(false)) {
                             sourceDeleteFailed++
                         }
                     }
