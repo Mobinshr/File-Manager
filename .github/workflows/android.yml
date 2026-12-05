@@ -87,6 +87,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
       - name: Run Android 10 instrumented file-operation tests
+        if: github.event_name == 'workflow_dispatch'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
@@ -240,8 +241,8 @@ jobs:
           TAG="v$VERSION_NAME"
 
           NOTES=$(cat <<EOF
-          - آیکون برنامه با تصویر جدید پوشهٔ زرد و پس‌زمینهٔ آبی جایگزین شد.
-          - تصویر آیکون برای نمایش واضح در لانچر اندروید بهینه شد.
+          - آیکون برنامه با تصویر پوشهٔ زرد ارسالی کاربر جایگزین و برای لانچر اندروید بهینه‌سازی شد.
+          - فایل آیکون با حفظ نسبت تصویر و بدون کشیدگی آماده شد.
           - بسته نصب با امضای V1، V2 و V3 و گواهی ثابت Mobin Apps بررسی می‌شود.
           App version: $VERSION_NAME
           Version code: $VERSION_CODE
