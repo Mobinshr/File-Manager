@@ -283,8 +283,15 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
     } catch (_: Exception) {
         if (backupName != null) {
             val savedBackup = backup ?: parent.findFile(backupName)
-            if (savedBackup != null && parent.findFile(originalName) == null) {
-                runCatching { savedBackup.renameTo(originalName) }
+            if (savedBackup != null) {
+                // A failed post-write verification must never strand the original under a
+                // hidden backup name; discard the unverified replacement before restoring it.
+                parent.findFile(originalName)?.let { replacement ->
+                    if (replacement.uri != savedBackup.uri) runCatching { replacement.delete() }
+                }
+                if (parent.findFile(originalName) == null) {
+                    runCatching { savedBackup.renameTo(originalName) }
+                }
             }
         }
         return false
