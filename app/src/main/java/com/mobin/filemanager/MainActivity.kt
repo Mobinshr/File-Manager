@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
@@ -122,6 +123,7 @@ private fun FileManagerApp() {
     var editorLoading by remember { mutableStateOf(false) }
     var editorSaving by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("هنوز بررسی نشده") }
@@ -601,105 +603,169 @@ private fun FileManagerApp() {
     Box(Modifier.fillMaxSize()) {
         FileManagerBackdrop(Modifier.matchParentSize())
         Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("File Manager", fontWeight = FontWeight.ExtraBold)
-                        Text(screen.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                navigationIcon = {
-                    if (screen == AppScreen.FILES && pathStack.size > 1) {
-                        IconButton(onClick = { pathStack.removeAt(pathStack.lastIndex); selectedUris.clear(); query = ""; category = FileCategory.ALL }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت")
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            if (screen == AppScreen.HOME) "مرور" else screen.label,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    },
+                    navigationIcon = {
+                        if (screen == AppScreen.FILES && pathStack.size > 1) {
+                            IconButton(onClick = {
+                                pathStack.removeAt(pathStack.lastIndex)
+                                selectedUris.clear()
+                                query = ""
+                                category = FileCategory.ALL
+                            }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت")
+                            }
                         }
-                    } else {
-                        Surface(Modifier.padding(start = 12.dp).size(42.dp), shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), shadowElevation = 0.dp) {
-                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.FolderSpecial, contentDescription = "File Manager", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp)) }
+                    },
+                    actions = {
+                        if (screen == AppScreen.FILES) {
+                            IconButton(onClick = {
+                                val nextMode = !gridMode
+                                gridMode = nextMode
+                                prefs.edit().putBoolean("grid_mode", nextMode).apply()
+                            }) {
+                                Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "تغییر نمایش")
+                            }
+                            Box {
+                                IconButton(onClick = { sortMenuExpanded = true }) {
+                                    Icon(Icons.Default.Sort, contentDescription = "مرتب‌سازی")
+                                }
+                                DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                                    SortMode.values().forEach { mode ->
+                                        DropdownMenuItem(
+                                            text = { Text("مرتب‌سازی بر اساس " + mode.label) },
+                                            onClick = {
+                                                sortMode = mode
+                                                prefs.edit().putString("sort_mode", mode.name).apply()
+                                                sortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                },
-                actions = {
-                    if (screen == AppScreen.FILES) {
-                        IconButton(onClick = {
-                            val nextMode = !gridMode
-                            gridMode = nextMode
-                            prefs.edit().putBoolean("grid_mode", nextMode).apply()
-                        }) {
-                            Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "تغییر نمایش")
-                        }
-                        IconButton(onClick = { sortMenuExpanded = true }) { Icon(Icons.Default.Sort, contentDescription = "مرتب‌سازی") }
-                        DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                            SortMode.values().forEach { mode ->
+                        Box {
+                            IconButton(onClick = { moreMenuExpanded = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "گزینه‌های بیشتر")
+                            }
+                            DropdownMenu(expanded = moreMenuExpanded, onDismissRequest = { moreMenuExpanded = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("مرتب‌سازی بر اساس " + mode.label) },
+                                    text = { Text("علاقه‌مندی‌ها") },
+                                    leadingIcon = { Icon(Icons.Default.FavoriteBorder, contentDescription = null) },
                                     onClick = {
-                                        sortMode = mode
-                                        prefs.edit().putString("sort_mode", mode.name).apply()
-                                        sortMenuExpanded = false
+                                        moreMenuExpanded = false
+                                        screen = AppScreen.FAVORITES
+                                        selectedUris.clear()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("انتخاب پوشهٔ اصلی") },
+                                    leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        folderPicker.launch(null)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("تازه‌سازی") },
+                                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        refreshFileData()
                                     }
                                 )
                             }
                         }
-                    }
-                    IconButton(onClick = { refreshFileData() }) { Icon(Icons.Default.Refresh, contentDescription = "تازه‌سازی") }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.surface)
-            )
-        },
-        bottomBar = {
-            Surface(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
-                shadowElevation = 0.dp
-            ) {
-                NavigationBar(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, tonalElevation = 0.dp) {
-                    AppScreen.values().forEach { item ->
-                        val icon = when (item) {
-                            AppScreen.HOME -> Icons.Default.Home
-                            AppScreen.FILES -> Icons.Default.Folder
-                            AppScreen.FAVORITES -> Icons.Default.Favorite
-                            AppScreen.SETTINGS -> Icons.Default.Settings
-                        }
-                        NavigationBarItem(
-                            selected = screen == item,
-                            onClick = { screen = item; selectedUris.clear(); query = "" },
-                            icon = { Icon(icon, contentDescription = null) },
-                            label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                )
+            },
+            bottomBar = {
+                Column {
+                    Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f), thickness = 0.7.dp)
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        tonalElevation = 0.dp
+                    ) {
+                        listOf(AppScreen.RECENT, AppScreen.HOME, AppScreen.SETTINGS).forEach { item ->
+                            val icon = when (item) {
+                                AppScreen.RECENT -> Icons.Default.History
+                                AppScreen.HOME -> Icons.Default.Folder
+                                AppScreen.SETTINGS -> Icons.Default.Person
+                                AppScreen.FILES -> Icons.Default.FolderOpen
+                                AppScreen.FAVORITES -> Icons.Default.Favorite
+                            }
+                            NavigationBarItem(
+                                selected = screen == item || (item == AppScreen.HOME && screen == AppScreen.FILES),
+                                onClick = {
+                                    screen = item
+                                    selectedUris.clear()
+                                    query = ""
+                                },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
-                        )
+                        }
                     }
                 }
-            }
-        },
-        floatingActionButton = {
-            if (screen == AppScreen.FILES && currentFolder != null) {
-                FloatingActionButton(onClick = {
-                    createAsFile = false
-                    nameInput = ""
-                    showCreateDialog = true
-                }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "ایجاد فایل یا پوشه") }
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
+            },
+            floatingActionButton = {
+                if (screen == AppScreen.FILES && currentFolder != null) {
+                    FloatingActionButton(onClick = {
+                        createAsFile = false
+                        nameInput = ""
+                        showCreateDialog = true
+                    }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "ایجاد فایل یا پوشه") }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { padding ->
+
         when (screen) {
             AppScreen.HOME -> HomeDashboard(
-                Modifier.padding(padding), rootFolder, storageInfo, recentFiles,
-                dashboardLargestFiles,
-                dashboardFileCount, dashboardFolderCount, dashboardCounts, scanning, dashboardScanLimited,
-                homeShowSummary, homeShowStorage, homeShowCategories, homeShowRecent, homeShowLargest,
+                modifier = Modifier.padding(padding),
+                rootFolder = rootFolder,
+                storageInfo = storageInfo,
+                recentFiles = recentFiles,
+                largestFiles = dashboardLargestFiles,
+                favoriteCount = favoriteFiles.size,
+                fileCount = dashboardFileCount,
+                folderCount = dashboardFolderCount,
+                categoryCounts = dashboardCounts,
+                scanning = scanning,
+                scanLimited = dashboardScanLimited,
+                showSummary = homeShowSummary,
+                showStorage = homeShowStorage,
+                showCategories = homeShowCategories,
+                showRecent = homeShowRecent,
+                showLargest = homeShowLargest,
                 onChooseFolder = { folderPicker.launch(null) },
                 onOpenFiles = { screen = AppScreen.FILES; category = FileCategory.ALL },
+                onOpenFavorites = { screen = AppScreen.FAVORITES; selectedUris.clear() },
+                onOpenRecent = { screen = AppScreen.RECENT; selectedUris.clear() },
+                onSearch = { searchQuery ->
+                    query = searchQuery
+                    category = FileCategory.ALL
+                    selectedUris.clear()
+                    screen = AppScreen.FILES
+                },
                 onCategory = { selectCategory(it) },
                 onOpenFile = { openDocument(it) }
             )
@@ -740,6 +806,15 @@ private fun FileManagerApp() {
                     }
                 },
                 onNavigateTo = { navigateToBreadcrumb(it) }
+            )
+            AppScreen.RECENT -> RecentFilesScreen(
+                modifier = Modifier.padding(padding),
+                files = recentFiles,
+                onOpen = { openDocument(it) },
+                onClear = {
+                    recentUris.clear()
+                    prefs.edit().remove("recents").apply()
+                }
             )
             AppScreen.FAVORITES -> FavoritesScreen(
                 Modifier.padding(padding), favoriteFiles, { openDocument(it) }, { toggleFavorite(it) },
