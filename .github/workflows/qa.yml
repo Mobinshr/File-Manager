@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -n "${BASE_REF:-}" ] && ! git diff --quiet "${BASE_REF}...HEAD" -- app/build.gradle.kts; then
+          if [ -n "${BASE_REF:-}" ] && ! git diff --quiet "$BASE_REF" HEAD -- app/build.gradle.kts; then
             python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --base-ref "$BASE_REF"
           else
             # Workflow-only or docs-only PRs must validate syntax without requiring
