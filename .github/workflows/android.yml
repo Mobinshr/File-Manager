@@ -36,7 +36,9 @@ jobs:
           fetch-depth: 0
 
       - name: Verify release version and README metadata
-        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --apk-prefix file-manager
+        env:
+          BASE_REF: ${{ github.event.before }}
+        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --apk-prefix file-manager --base-ref "$BASE_REF"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
