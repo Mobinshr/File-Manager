@@ -44,8 +44,9 @@ internal fun restorePersistedRootFolder(
     }
 
     val root = runCatching { DocumentFile.fromTreeUri(context, uri) }.getOrNull()
-    val usable = root != null &&
-        runCatching { root.exists() && root.canRead() && root.canWrite() }.getOrDefault(false)
+    val usable = root?.let { folder ->
+        runCatching { folder.exists() && folder.canRead() && folder.canWrite() }.getOrDefault(false)
+    } ?: false
     if (!usable) {
         preferences.edit().remove("root_uri").apply()
         return null
