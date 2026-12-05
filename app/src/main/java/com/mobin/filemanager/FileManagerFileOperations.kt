@@ -269,17 +269,78 @@ internal fun copyDocument(
  * Providers without rename support fail closed and keep the original file intact.
  */
 internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, content: String): Boolean {
-    // DocumentFile.fromFile() creates a root wrapper without a parent reference.
-    // Recover the real filesystem parent for file:// documents; SAF keeps its provider parent.
-    val parent = if (target.uri.scheme == "file") {
-        target.uri.path?.let { path -> File(path).parentFile?.let { DocumentFile.fromFile(it) } }
-    } else {
-        runCatching { target.parentFile }.getOrNull()
-    } ?: return false
     val originalName = runCatching { target.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: return false
+    val expectedDigest = sha256(content.toByteArray(Charsets.UTF_8))
+
+    // For file:// documents, work with filesystem paths directly. RawDocumentFile wrappers
+    // are snapshots of a path; rename operations can leave an older wrapper pointing at a
+    // path that has moved. Direct File operations make backup/rollback deterministic.
+    if (target.uri.scheme == "file") {
+        val targetPath = target.uri.path ?: return false
+        val targetFile = File(targetPath)
+        val parentFile = targetFile.parentFile ?: return false
+        if (!targetFile.isFile || !targetFile.canWrite()) return false
+
+        val parentDocument = DocumentFile.fromFile(parentFile)
+        val temporaryFile = File(
+            parentFile,
+            uniqueName(parentDocument, ".$originalName.mobin-tmp")
+        )
+        val backupFile = File(
+            parentFile,
+            uniqueName(parentDocument, ".$originalName.mobin-backup")
+        )
+
+        try {
+            FileOutputStream(temporaryFile, false).use { output ->
+                output.write(content.toByteArray(Charsets.UTF_8))
+                output.flush()
+                output.fd.sync()
+            }
+            val temporaryDigest = FileInputStream(temporaryFile).use { digestStream(it) }
+            if (!temporaryDigest.equals(expectedDigest, ignoreCase = true)) {
+                throw IOException("Temporary file verification failed")
+            }
+
+            if (!targetFile.renameTo(backupFile)) {
+                throw IOException("Could not preserve original local file")
+            }
+            if (!temporaryFile.renameTo(targetFile)) {
+                if (!backupFile.renameTo(targetFile)) {
+                    throw IOException("Replacement failed and original backup could not be restored")
+                }
+                throw IOException("Could not move verified text into place")
+            }
+
+            val replacementDigest = FileInputStream(targetFile).use { digestStream(it) }
+            if (!replacementDigest.equals(expectedDigest, ignoreCase = true)) {
+                targetFile.delete()
+                if (!backupFile.renameTo(targetFile)) {
+                    throw IOException("Replacement verification failed and original backup could not be restored")
+                }
+                throw IOException("Replacement file digest verification failed")
+            }
+
+            if (!backupFile.delete() && backupFile.exists()) {
+                // The verified replacement is already committed. A stale backup is safe
+                // to retain rather than deleting the valid replacement or losing original data.
+                return true
+            }
+            return true
+        } catch (_: Exception) {
+            if (backupFile.exists() && !targetFile.exists()) {
+                runCatching { backupFile.renameTo(targetFile) }
+            }
+            return false
+        } finally {
+            if (temporaryFile.exists()) runCatching { temporaryFile.delete() }
+        }
+    }
+
+    // SAF providers are handled through same-folder DocumentFile renames.
+    val parent = runCatching { target.parentFile }.getOrNull() ?: return false
     val temporaryName = uniqueName(parent, ".$originalName.mobin-tmp")
     val temporary = createDocumentFile(parent, "application/octet-stream", temporaryName) ?: return false
-    val expectedDigest = sha256(content.toByteArray(Charsets.UTF_8))
     var backupName: String? = null
     var backup: DocumentFile? = null
 
@@ -294,7 +355,9 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
         val tempInput = openDocumentInputStream(context, temporary.uri)
             ?: throw IOException("Cannot verify temporary file")
         val tempDigest = tempInput.use { digestStream(it) }
-        if (!tempDigest.equals(expectedDigest, ignoreCase = true)) throw IOException("Temporary file verification failed")
+        if (!tempDigest.equals(expectedDigest, ignoreCase = true)) {
+            throw IOException("Temporary file verification failed")
+        }
 
         backupName = uniqueName(parent, ".$originalName.mobin-backup")
         if (!target.renameTo(backupName)) throw IOException("Provider does not support safe replacement")
@@ -303,7 +366,8 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
         if (!temporary.renameTo(originalName)) {
             throw IOException("Provider could not move the verified temporary file into place")
         }
-        val replacement = parent.findFile(originalName) ?: throw IOException("Replacement file could not be located")
+        val replacement = parent.findFile(originalName)
+            ?: throw IOException("Replacement file could not be located")
         val replacementInput = openDocumentInputStream(context, replacement.uri)
             ?: throw IOException("Replacement file could not be verified")
         val replacementDigest = replacementInput.use { digestStream(it) }
@@ -316,10 +380,8 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
         if (backupName != null) {
             val savedBackup = backup ?: parent.findFile(backupName)
             if (savedBackup != null) {
-                // A failed post-write verification must never strand the original under a
-                // hidden backup name; discard the unverified replacement before restoring it.
-                parent.findFile(originalName)?.let { replacement ->
-                    if (replacement.uri != savedBackup.uri) runCatching { replacement.delete() }
+                parent.findFile(originalName)?.let { current ->
+                    if (current.uri != savedBackup.uri) runCatching { current.delete() }
                 }
                 if (parent.findFile(originalName) == null) {
                     runCatching { savedBackup.renameTo(originalName) }
@@ -328,7 +390,9 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
         }
         return false
     } finally {
-        if (runCatching { temporary.exists() }.getOrDefault(false)) runCatching { temporary.delete() }
+        if (runCatching { temporary.exists() }.getOrDefault(false)) {
+            runCatching { temporary.delete() }
+        }
     }
 }
 
