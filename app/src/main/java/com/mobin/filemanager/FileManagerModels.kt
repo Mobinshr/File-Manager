@@ -18,8 +18,8 @@ internal enum class FileCategory(val label: String, val icon: ImageVector) {
     ALL("همه فایل‌ها", Icons.Default.FolderOpen),
     FOLDERS("پوشه‌ها", Icons.Default.Folder),
     IMAGES("تصاویر", Icons.Default.Image),
-    VIDEOS("ویدئوها", Icons.Default.Movie),
-    AUDIO("موسیقی", Icons.Default.MusicNote),
+    VIDEOS("فیلم‌ها", Icons.Default.Movie),
+    AUDIO("صوتی", Icons.Default.MusicNote),
     DOCUMENTS("اسناد", Icons.Default.Description),
     APK("برنامه‌ها", Icons.Default.Android),
     ARCHIVES("فشرده", Icons.Default.Archive)
