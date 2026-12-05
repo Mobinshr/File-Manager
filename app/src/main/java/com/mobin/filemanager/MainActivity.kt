@@ -68,9 +68,7 @@ class MainActivity : ComponentActivity() {
 private fun FileManagerApp() {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("tiger_files_preferences", Context.MODE_PRIVATE) }
-    val initialRoot = remember(context) {
-        prefs.getString("root_uri", null)?.let { runCatching { DocumentFile.fromTreeUri(context, Uri.parse(it)) }.getOrNull() }
-    }
+    val initialRoot = remember(context, prefs) { restorePersistedRootFolder(context, prefs) }
     var rootFolder by remember { mutableStateOf(initialRoot) }
     val pathStack = remember { mutableStateListOf<DocumentFile>().apply { initialRoot?.let { add(it) } } }
     var screen by remember { mutableStateOf(AppScreen.HOME) }
@@ -103,6 +101,9 @@ private fun FileManagerApp() {
     var dashboardFolderCount by remember { mutableIntStateOf(0) }
     var dashboardLargestFiles by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
     var dashboardScanLimited by remember { mutableStateOf(false) }
+    var storageInfo by remember { mutableStateOf(StorageInfo(0L, 0L)) }
+    var transferProgress by remember { mutableStateOf<CopyProgress?>(null) }
+    var transferCancellation by remember { mutableStateOf<CopyCancellation?>(null) }
     val selectedUris = remember { mutableStateListOf<String>() }
     val favoriteUris = remember { mutableStateListOf<String>().apply { addAll(prefs.getStringSet("favorites", emptySet()).orEmpty()) } }
     val recentUris = remember { mutableStateListOf<String>().apply { addAll(prefs.getString("recents", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
@@ -165,6 +166,9 @@ private fun FileManagerApp() {
         documentMetadataCache.clear()
         refreshKey++
     }
+    LaunchedEffect(refreshKey) {
+        storageInfo = withContext(Dispatchers.IO) { readStorageInfo() }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -173,19 +177,27 @@ private fun FileManagerApp() {
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-                val chosen = DocumentFile.fromTreeUri(context, uri)
-                if (chosen != null) {
-                    rootFolder = chosen
-                    pathStack.clear()
-                    pathStack.add(chosen)
-                    prefs.edit().putString("root_uri", uri.toString()).apply()
-                    selectedUris.clear()
-                    query = ""
-                    category = FileCategory.ALL
-                    screen = AppScreen.HOME
-                    refreshFileData()
+                val grants = context.contentResolver.persistedUriPermissions.map {
+                    PersistedTreeGrant(it.uri.toString(), it.isReadPermission, it.isWritePermission)
                 }
-            }.onFailure { Toast.makeText(context, "دسترسی به پوشه انتخاب‌شده ممکن نبود", Toast.LENGTH_SHORT).show() }
+                check(hasRequiredPersistedTreeGrant(uri, grants)) { "Persisted read/write access was not granted" }
+                val chosen = DocumentFile.fromTreeUri(context, uri)
+                check(chosen != null && chosen.exists() && chosen.canRead() && chosen.canWrite()) {
+                    "Selected folder is not readable and writable"
+                }
+                rootFolder = chosen
+                pathStack.clear()
+                pathStack.add(chosen)
+                prefs.edit().putString("root_uri", uri.toString()).apply()
+                selectedUris.clear()
+                query = ""
+                category = FileCategory.ALL
+                screen = AppScreen.HOME
+                refreshFileData()
+            }.onFailure {
+                prefs.edit().remove("root_uri").apply()
+                Toast.makeText(context, "پوشه انتخاب‌شده دسترسی خواندن و نوشتن پایدار ندارد؛ دوباره انتخابش کن", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -371,21 +383,17 @@ private fun FileManagerApp() {
         val content = editorText
         scope.launch {
             editorSaving = true
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val output = context.contentResolver.openOutputStream(target.uri, "wt")
-                        ?: error("خروجی فایل در دسترس نیست")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                }
+            val saved = withContext(Dispatchers.IO) {
+                safeReplaceTextDocument(context, target, content)
             }
             editorSaving = false
-            if (result.isSuccess) {
+            if (saved) {
                 showEditorDialog = false
                 editorFile = null
-                Toast.makeText(context, "تغییرات ذخیره شد", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "تغییرات با بررسی سلامت ذخیره شد", Toast.LENGTH_SHORT).show()
                 refreshFileData()
             } else {
-                Toast.makeText(context, "ذخیره‌سازی انجام نشد", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "ذخیره امن ممکن نشد؛ فایل قبلی حفظ شد. پوشه‌ای را انتخاب کن که تغییر نام فایل را پشتیبانی کند.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -417,7 +425,7 @@ private fun FileManagerApp() {
         val targets = selectedFiles.toList()
         scope.launch {
             busy = true
-            val removed = withContext(Dispatchers.IO) { targets.count { runCatching { it.delete() }.getOrDefault(false) } }
+            val removed = withContext(Dispatchers.IO) { targets.count { deleteDocumentTree(it) } }
             busy = false
             selectedUris.clear()
             refreshFileData()
@@ -439,34 +447,97 @@ private fun FileManagerApp() {
         if (pending.isEmpty()) return
         scope.launch {
             busy = true
-            val result = withContext(Dispatchers.IO) {
-                var completed = 0
-                var failed = 0
-                var sourceDeleteFailed = 0
-                val remaining = ArrayList<DocumentFile>()
-                pending.forEach { source ->
-                    val copied = runCatching { copyDocument(context, source, destination) }.getOrDefault(false)
-                    if (!copied) {
+            val planAndStorage = withContext(Dispatchers.IO) {
+                buildCopyPlan(pending) to readStorageInfo()
+            }
+            val plan = planAndStorage.first
+            val storage = planAndStorage.second
+            if (plan == null || !isCopyPlanAllowed(plan, storage.free)) {
+                busy = false
+                val reason = when {
+                    plan == null -> "برآورد عملیات انجام نشد یا تعداد/عمق موارد بیش از حد مجاز است"
+                    plan.totalBytes > MAX_COPY_BYTES -> "حجم عملیات از سقف ۸ گیگابایت بیشتر است"
+                    storage.free > 0L && plan.totalBytes > 0L -> "فضای خالی کافی نیست؛ ۳۲ مگابایت فضای رزرو نیز در نظر گرفته می‌شود"
+                    else -> "عملیات از محدودیت ایمنی عبور می‌کند"
+                }
+                Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+
+            val cancellation = CopyCancellation()
+            transferCancellation = cancellation
+            transferProgress = CopyProgress(0L, plan.totalBytes, 0, plan.totalItems)
+            var completed = 0
+            var failed = 0
+            var sourceDeleteFailed = 0
+            var cancelled = false
+            var completedBytes = 0L
+            var completedItems = 0
+            val remaining = ArrayList<DocumentFile>()
+
+            withContext(Dispatchers.IO) {
+                for ((index, source) in pending.withIndex()) {
+                    if (cancellation.isCancelled()) {
+                        cancelled = true
+                        remaining.addAll(pending.drop(index))
+                        break
+                    }
+                    val sourcePlan = buildCopyPlan(listOf(source))
+                    if (sourcePlan == null) {
+                        failed++
+                        remaining.add(source)
+                        continue
+                    }
+                    val copied = copyDocument(context, source, destination, cancellation) { progress ->
+                        transferProgress = CopyProgress(
+                            (completedBytes + progress.bytesCompleted).coerceAtMost(plan.totalBytes),
+                            plan.totalBytes,
+                            (completedItems + progress.itemsCompleted).coerceAtMost(plan.totalItems),
+                            plan.totalItems,
+                            cancellation.isCancelled()
+                        )
+                    }
+                    if (copied == null) {
+                        if (cancellation.isCancelled()) {
+                            cancelled = true
+                            remaining.add(source)
+                            remaining.addAll(pending.drop(index + 1))
+                            break
+                        }
                         failed++
                         remaining.add(source)
                     } else {
+                        if (moving && cancellation.isCancelled()) {
+                            deleteDocumentTree(copied)
+                            cancelled = true
+                            remaining.add(source)
+                            remaining.addAll(pending.drop(index + 1))
+                            break
+                        }
                         completed++
-                        if (moving && !runCatching { source.delete() }.getOrDefault(false)) {
+                        if (moving && !runCatching { deleteDocumentTree(source) }.getOrDefault(false)) {
                             sourceDeleteFailed++
                         }
                     }
+                    completedBytes = (completedBytes + sourcePlan.totalBytes).coerceAtMost(plan.totalBytes)
+                    completedItems = (completedItems + sourcePlan.totalItems).coerceAtMost(plan.totalItems)
+                    transferProgress = CopyProgress(
+                        completedBytes, plan.totalBytes, completedItems, plan.totalItems, cancellation.isCancelled()
+                    )
                 }
-                Triple(completed, failed, sourceDeleteFailed) to remaining
             }
             busy = false
-            clipboardFiles = result.second
+            transferCancellation = null
+            transferProgress = null
+            clipboardFiles = remaining
             if (clipboardFiles.isEmpty()) clipboardIsCut = false
             refreshFileData()
-            val (completed, failed, sourceDeleteFailed) = result.first
+            val action = if (moving) "منتقل شد" else "کپی شد"
             val message = buildString {
-                append("$completed مورد کپی شد")
-                if (moving && sourceDeleteFailed > 0) append("؛ حذف $sourceDeleteFailed فایل مبدا ناموفق بود")
+                append("$completed مورد $action")
+                if (moving && sourceDeleteFailed > 0) append("؛ حذف $sourceDeleteFailed فایل مبدا ناموفق بود و نسخه کپی‌شده باقی ماند")
                 if (failed > 0) append("؛ $failed مورد ناموفق ماند و در کلیپ‌بورد حفظ شد")
+                if (cancelled) append("؛ عملیات به درخواست کاربر متوقف شد")
             }
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
@@ -621,7 +692,7 @@ private fun FileManagerApp() {
     ) { padding ->
         when (screen) {
             AppScreen.HOME -> HomeDashboard(
-                Modifier.padding(padding), rootFolder, remember { readStorageInfo() }, recentFiles,
+                Modifier.padding(padding), rootFolder, storageInfo, recentFiles,
                 dashboardLargestFiles,
                 dashboardFileCount, dashboardFolderCount, dashboardCounts, scanning, dashboardScanLimited,
                 homeShowSummary, homeShowStorage, homeShowCategories, homeShowRecent, homeShowLargest,
@@ -928,6 +999,47 @@ private fun FileManagerApp() {
         AppUpdateDialog(
             info = updateInfo!!,
             onDismiss = { showUpdateDialog = false }
+        )
+    }
+    if (transferProgress != null) {
+        val progress = transferProgress!!
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("در حال انتقال فایل‌ها") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    LinearProgressIndicator(progress = progress.fraction, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        if (progress.bytesTotal > 0L) {
+                            formatBytes(progress.bytesCompleted) + " از " + formatBytes(progress.bytesTotal)
+                        } else {
+                            progress.itemsCompleted.toString() + " از " + progress.itemsTotal + " مورد"
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        if (progress.bytesTotal > 0L) {
+                            progress.itemsCompleted.toString() + " از " + progress.itemsTotal + " مورد"
+                        } else {
+                            "فهرست موارد در حال پردازش است"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (progress.cancelRequested) {
+                        Text("در حال توقف امن عملیات…", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !progress.cancelRequested,
+                    onClick = {
+                        transferCancellation?.cancel()
+                        transferProgress = progress.copy(cancelRequested = true)
+                    }
+                ) { Text("توقف عملیات") }
+            }
         )
     }
 }
