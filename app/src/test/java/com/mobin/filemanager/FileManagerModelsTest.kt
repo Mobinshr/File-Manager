@@ -1,6 +1,5 @@
 package com.mobin.filemanager
 
-import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,14 +69,14 @@ class FileManagerModelsTest {
 
     @Test
     fun persistedTreeGrantMustMatchUriAndAllowReadAndWrite() {
-        val selected = Uri.parse("content://example/tree/primary%3ADocuments")
+        val selected = "content://example/tree/primary%3ADocuments"
         assertTrue(hasRequiredPersistedTreeGrant(
             selected,
-            listOf(PersistedTreeGrant(selected.toString(), true, true))
+            listOf(PersistedTreeGrant(selected, true, true))
         ))
         assertFalse(hasRequiredPersistedTreeGrant(
             selected,
-            listOf(PersistedTreeGrant(selected.toString(), true, false))
+            listOf(PersistedTreeGrant(selected, true, false))
         ))
         assertFalse(hasRequiredPersistedTreeGrant(
             selected,
