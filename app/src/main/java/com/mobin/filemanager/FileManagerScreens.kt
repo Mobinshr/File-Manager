@@ -104,14 +104,9 @@ internal fun HomeDashboard(
                 onValueChange = { searchValue = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("جستجو در فایل‌ها") },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = "جستجو")
-                },
                 trailingIcon = {
-                    if (searchValue.isNotBlank()) {
-                        IconButton(onClick = { onSearch(searchValue.trim()) }) {
-                            Icon(Icons.Default.ArrowForward, contentDescription = "اجرای جستجو")
-                        }
+                    IconButton(onClick = { if (searchValue.isNotBlank()) onSearch(searchValue.trim()) }) {
+                        Icon(Icons.Default.Search, contentDescription = "جستجو")
                     }
                 },
                 singleLine = true,
