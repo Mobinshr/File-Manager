@@ -272,7 +272,7 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
     // DocumentFile.fromFile() creates a root wrapper without a parent reference.
     // Recover the real filesystem parent for file:// documents; SAF keeps its provider parent.
     val parent = if (target.uri.scheme == "file") {
-        target.uri.path?.let { File(it).parentFile?.let(DocumentFile::fromFile) }
+        target.uri.path?.let { path -> File(path).parentFile?.let { DocumentFile.fromFile(it) } }
     } else {
         runCatching { target.parentFile }.getOrNull()
     } ?: return false
