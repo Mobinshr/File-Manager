@@ -11,10 +11,10 @@ internal data class PersistedTreeGrant(
 )
 
 internal fun hasRequiredPersistedTreeGrant(
-    uri: Uri,
+    uri: String,
     grants: Collection<PersistedTreeGrant>
 ): Boolean = grants.any {
-    it.uri == uri.toString() && it.canRead && it.canWrite
+    it.uri == uri && it.canRead && it.canWrite
 }
 
 /**
