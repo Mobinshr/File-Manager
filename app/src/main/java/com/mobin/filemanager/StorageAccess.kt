@@ -38,7 +38,7 @@ internal fun restorePersistedRootFolder(
         }
     }.getOrDefault(emptyList())
 
-    if (!hasRequiredPersistedTreeGrant(uri, grants)) {
+    if (!hasRequiredPersistedTreeGrant(uri.toString(), grants)) {
         preferences.edit().remove("root_uri").apply()
         return null
     }
