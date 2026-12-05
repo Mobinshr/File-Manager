@@ -1010,7 +1010,11 @@ private fun FileManagerApp() {
             title = { Text("در حال انتقال فایل‌ها") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    LinearProgressIndicator(progress = progress.fraction, modifier = Modifier.fillMaxWidth())
+                    if (progress.bytesTotal > 0L) {
+                        LinearProgressIndicator(progress = progress.fraction, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
                     Text(
                         if (progress.bytesTotal > 0L) {
                             formatBytes(progress.bytesCompleted) + " از " + formatBytes(progress.bytesTotal)
