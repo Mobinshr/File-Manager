@@ -266,17 +266,14 @@ internal fun safeReplaceTextDocument(context: Context, target: DocumentFile, con
         backup = parent.findFile(backupName) ?: throw IOException("Original backup could not be located")
 
         if (!temporary.renameTo(originalName)) {
-            backup.renameTo(originalName)
-            return false
+            throw IOException("Provider could not move the verified temporary file into place")
         }
         val replacement = parent.findFile(originalName) ?: throw IOException("Replacement file could not be located")
         val replacementInput = openDocumentInputStream(context, replacement.uri)
             ?: throw IOException("Replacement file could not be verified")
         val replacementDigest = replacementInput.use { digestStream(it) }
         if (!replacementDigest.equals(expectedDigest, ignoreCase = true)) {
-            replacement.delete()
-            backup.renameTo(originalName)
-            return false
+            throw IOException("Replacement file digest verification failed")
         }
         backup.delete()
         return true
