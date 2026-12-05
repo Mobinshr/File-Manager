@@ -757,7 +757,7 @@ private fun FileManagerApp() {
                 showRecent = homeShowRecent,
                 showLargest = homeShowLargest,
                 onChooseFolder = { folderPicker.launch(null) },
-                onOpenFiles = { screen = AppScreen.FILES; category = FileCategory.ALL },
+                onOpenFiles = { screen = AppScreen.FILES; category = FileCategory.ALL; query = "" },
                 onOpenFavorites = { screen = AppScreen.FAVORITES; selectedUris.clear() },
                 onOpenRecent = { screen = AppScreen.RECENT; selectedUris.clear() },
                 onSearch = { searchQuery ->
