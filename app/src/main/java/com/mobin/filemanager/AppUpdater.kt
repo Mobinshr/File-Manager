@@ -106,7 +106,7 @@ internal object AppUpdateClient {
             val isNewer = if (remoteVersionCode != null) {
                 remoteVersionCode > installed.longVersionCode
             } else {
-                compareVersions(versionName, installed.versionName ?: "0") > 0
+                compareVersionNames(versionName, installed.versionName ?: "0") > 0
             }
 
             if (!isNewer) return@withContext null

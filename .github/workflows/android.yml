@@ -32,9 +32,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Verify release version and README metadata
-        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --apk-prefix file-manager
+        env:
+          BASE_REF: ${{ github.event.before }}
+        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --apk-prefix file-manager --base-ref "$BASE_REF"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -51,6 +55,32 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Run file manager model tests
         run: gradle :app:testDebugUnitTest
+      - name: Test release metadata validator
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
+      - name: Enable KVM access for Android Emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM hardware acceleration is available."
+          else
+            echo "KVM is unavailable; enabling the emulator software-emulation fallback."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
+      - name: Run Android 10 instrumented file-operation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: gradle :app:connectedDebugAndroidTest
       - name: Compile Kotlin source before signing
         run: gradle :app:compileReleaseKotlin
       - name: Restore permanent Mobin Apps signing key
@@ -122,7 +152,7 @@ jobs:
 
       - name: Build optimized release APK
         run: gradle :app:assembleRelease
-      - name: Apply permanent Mobin Apps V3 signature
+      - name: Apply permanent Mobin Apps V1/V2/V3 signature
         shell: bash
         run: |
           set -euo pipefail
@@ -133,8 +163,8 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --key-pass env:ANDROID_KEY_PASSWORD \
             --min-sdk-version 29 \
-            --v1-signing-enabled false \
-            --v2-signing-enabled false \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$RUNNER_TEMP/file-manager-signed.apk" \
             "$APK"
@@ -150,6 +180,8 @@ jobs:
           test -n "$VERSION_NAME"
           VERIFY_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 29 "$APK" 2>&1)"
           echo "$VERIFY_OUTPUT"
+          grep -F "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
+          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
           KEY_SHA1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
           APK_SHA1="$(awk '/certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$VERIFY_OUTPUT")"
@@ -192,7 +224,18 @@ jobs:
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
 
-          NOTES=$(printf '%s\nApp version: %s\nVersion code: %s\nPackage: com.mobin.tigerfiles\nMinimum Android: 10 (API 29)\nCommit: %s' '- پنجرهٔ به‌روزرسانی داخلی ساده‌تر شد و اکنون فقط فهرست تغییرات نسخه را نمایش می‌دهد.' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA")
+          NOTES=$(cat <<EOF
+          - کپی و انتقال فایل‌ها اکنون با نمایش پیشرفت، امکان توقف و کنترل فضای خالی انجام می‌شود.
+          - دسترسی پوشه‌ها و آمار فضای ذخیره‌سازی پس از اجرای دوباره و عملیات فایل به‌درستی بررسی و تازه‌سازی می‌شوند.
+          - ویرایش فایل‌ها با نوشتن موقت، بررسی سلامت و امکان بازگردانی نسخهٔ قبلی ذخیره می‌شود.
+          - بسته نصب با امضای V1، V2 و V3 و گواهی ثابت Mobin Apps بررسی می‌شود.
+          App version: $VERSION_NAME
+          Version code: $VERSION_CODE
+          Package: com.mobin.tigerfiles
+          Minimum Android: 10 (API 29)
+          Commit: $GITHUB_SHA
+          EOF
+          )
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do

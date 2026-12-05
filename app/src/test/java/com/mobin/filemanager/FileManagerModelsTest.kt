@@ -1,6 +1,8 @@
 package com.mobin.filemanager
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FileManagerModelsTest {
@@ -45,6 +47,41 @@ class FileManagerModelsTest {
         assertEquals("۱۲۳", toPersianDigits("123"))
         assertEquals("۱ کیلوبایت", formatBytes(1024L))
         assertEquals("۰ بایت", formatBytes(0L))
+    }
+
+
+    @Test
+    fun versionComparisonHandlesDifferentComponentLengths() {
+        assertTrue(compareVersionNames("1.0.2", "1.0.1") > 0)
+        assertTrue(compareVersionNames("2.0.0", "1.99.99") > 0)
+        assertEquals(0, compareVersionNames("1.2", "1.2.0"))
+        assertTrue(compareVersionNames("1.1.9", "1.2.0") < 0)
+    }
+
+    @Test
+    fun copyPreflightRejectsUnboundedOrInsufficientOperations() {
+        assertTrue(isCopyPlanAllowed(CopyPlan(10L, 2), 100L * 1024L * 1024L))
+        assertFalse(isCopyPlanAllowed(CopyPlan(MAX_COPY_BYTES + 1L, 2), 0L))
+        assertFalse(isCopyPlanAllowed(CopyPlan(1L, MAX_COPY_ITEMS + 1), 0L))
+        assertFalse(isCopyPlanAllowed(CopyPlan(90L * 1024L * 1024L, 2), 100L * 1024L * 1024L))
+        assertTrue(isCopyPlanAllowed(CopyPlan(0L, 2), 0L))
+    }
+
+    @Test
+    fun persistedTreeGrantMustMatchUriAndAllowReadAndWrite() {
+        val selected = "content://example/tree/primary%3ADocuments"
+        assertTrue(hasRequiredPersistedTreeGrant(
+            selected,
+            listOf(PersistedTreeGrant(selected, true, true))
+        ))
+        assertFalse(hasRequiredPersistedTreeGrant(
+            selected,
+            listOf(PersistedTreeGrant(selected, true, false))
+        ))
+        assertFalse(hasRequiredPersistedTreeGrant(
+            selected,
+            listOf(PersistedTreeGrant("content://example/tree/other", true, true))
+        ))
     }
 
 }
