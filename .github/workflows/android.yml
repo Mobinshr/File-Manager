@@ -55,6 +55,16 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Run file manager model tests
         run: gradle :app:testDebugUnitTest
+      - name: Test release metadata validator
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
+      - name: Run Android 10 instrumented file-operation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: gradle :app:connectedDebugAndroidTest
       - name: Compile Kotlin source before signing
         run: gradle :app:compileReleaseKotlin
       - name: Restore permanent Mobin Apps signing key
@@ -198,7 +208,18 @@ jobs:
           test -n "$VERSION_CODE"
           TAG="v$VERSION_NAME"
 
-          NOTES=$(printf '%s\nApp version: %s\nVersion code: %s\nPackage: com.mobin.tigerfiles\nMinimum Android: 10 (API 29)\nCommit: %s' '- عملیات کپی و انتقال اکنون با نمایش پیشرفت، امکان توقف و کنترل فضای آزاد انجام می‌شود.\n- دسترسی پوشه‌های انتخاب‌شده و آمار فضای ذخیره‌سازی با اطمینان بیشتری بازیابی و تازه‌سازی می‌شوند.\n- ذخیره فایل‌های ویرایش‌شده پس از نوشتن موقت و بررسی سلامت انجام می‌شود.\n- بسته نصب با امضای V1، V2 و V3 بررسی می‌شود.' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA")
+          NOTES=$(cat <<EOF
+          - کپی و انتقال فایل‌ها اکنون با نمایش پیشرفت، امکان توقف و کنترل فضای خالی انجام می‌شود.
+          - دسترسی پوشه‌ها و آمار فضای ذخیره‌سازی پس از اجرای دوباره و عملیات فایل به‌درستی بررسی و تازه‌سازی می‌شوند.
+          - ویرایش فایل‌ها با نوشتن موقت، بررسی سلامت و امکان بازگردانی نسخهٔ قبلی ذخیره می‌شود.
+          - بسته نصب با امضای V1، V2 و V3 و گواهی ثابت Mobin Apps بررسی می‌شود.
+          App version: $VERSION_NAME
+          Version code: $VERSION_CODE
+          Package: com.mobin.tigerfiles
+          Minimum Android: 10 (API 29)
+          Commit: $GITHUB_SHA
+          EOF
+          )
 
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             while IFS= read -r asset; do
