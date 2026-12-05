@@ -180,7 +180,7 @@ internal fun HomeDashboard(
                         StorageLocationRow(storageInfo, onOpenFiles)
                     }
                     if (showStorage && rootFolder != null) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
                     }
                     if (rootFolder != null) {
                         LocationRow(
@@ -205,7 +205,7 @@ internal fun HomeDashboard(
                             onClick = onChooseFolder
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                    Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
                     LocationRow(
                         icon = Icons.Default.FavoriteBorder,
                         title = "علاقه‌مندی‌ها",
@@ -214,7 +214,7 @@ internal fun HomeDashboard(
                         onClick = onOpenFavorites
                     )
                     if (showRecent) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
                         LocationRow(
                             icon = Icons.Default.History,
                             title = "اخیراً بازشده",
@@ -273,7 +273,7 @@ private fun StorageLocationRow(info: StorageInfo, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             LinearProgressIndicator(
-                progress = { fraction },
+                progress = fraction,
                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
