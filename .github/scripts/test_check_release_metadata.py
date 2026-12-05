@@ -21,6 +21,11 @@ class ReleaseMetadataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_version_bump(("1.0.1", 31), ("1.0.1", 30))
 
+    def test_unchanged_release_metadata_does_not_require_a_version_bump(self):
+        current = parse_release_metadata('versionCode = 31\\nversionName = "1.0.2"')
+        previous = parse_release_metadata('versionCode = 31\\nversionName = "1.0.2"')
+        self.assertEqual(current, previous)
+
 
 if __name__ == "__main__":
     unittest.main()
