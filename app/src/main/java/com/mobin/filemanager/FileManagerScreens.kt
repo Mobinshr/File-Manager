@@ -42,6 +42,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,7 @@ internal fun FileManagerBackdrop(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeDashboard(
     modifier: Modifier,
@@ -68,6 +72,7 @@ internal fun HomeDashboard(
     storageInfo: StorageInfo,
     recentFiles: List<DocumentFile>,
     largestFiles: List<DocumentFile>,
+    favoriteCount: Int,
     fileCount: Int,
     folderCount: Int,
     categoryCounts: Map<FileCategory, Int>,
@@ -80,104 +85,144 @@ internal fun HomeDashboard(
     showLargest: Boolean,
     onChooseFolder: () -> Unit,
     onOpenFiles: () -> Unit,
+    onOpenFavorites: () -> Unit,
+    onOpenRecent: () -> Unit,
+    onSearch: (String) -> Unit,
     onCategory: (FileCategory) -> Unit,
     onOpenFile: (DocumentFile) -> Unit
 ) {
+    var searchValue by remember { mutableStateOf("") }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(15.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            HomeFolderCard(
-                rootFolder = rootFolder,
-                fileCount = fileCount,
-                folderCount = folderCount,
-                scanning = scanning,
-                showSummary = showSummary,
-                onChooseFolder = onChooseFolder,
-                onOpenFiles = onOpenFiles
+            TextField(
+                value = searchValue,
+                onValueChange = { searchValue = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("جستجو در فایل‌ها") },
+                trailingIcon = {
+                    IconButton(onClick = { if (searchValue.isNotBlank()) onSearch(searchValue.trim()) }) {
+                        Icon(Icons.Default.Search, contentDescription = "جستجو")
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(32.dp),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                    onSearch = { if (searchValue.isNotBlank()) onSearch(searchValue.trim()) }
+                ),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                    cursorColor = MaterialTheme.colorScheme.primary
+                )
             )
         }
 
-        if (rootFolder != null && showCategories) {
+        if (showCategories) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        SectionHeading("دسترسی سریع", "انتخاب نوع فایل برای مشاهده")
-                    }
-                    Text(
-                        "۶ دسته",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CategoryTile(FileCategory.IMAGES, categoryCounts[FileCategory.IMAGES] ?: 0, Modifier.weight(1f), onCategory)
-                        CategoryTile(FileCategory.VIDEOS, categoryCounts[FileCategory.VIDEOS] ?: 0, Modifier.weight(1f), onCategory)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CategoryTile(FileCategory.AUDIO, categoryCounts[FileCategory.AUDIO] ?: 0, Modifier.weight(1f), onCategory)
-                        CategoryTile(FileCategory.DOCUMENTS, categoryCounts[FileCategory.DOCUMENTS] ?: 0, Modifier.weight(1f), onCategory)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CategoryTile(FileCategory.APK, categoryCounts[FileCategory.APK] ?: 0, Modifier.weight(1f), onCategory)
-                        CategoryTile(FileCategory.ARCHIVES, categoryCounts[FileCategory.ARCHIVES] ?: 0, Modifier.weight(1f), onCategory)
-                    }
-                }
-            }
-        }
-
-        if (rootFolder != null && showRecent) {
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        SectionHeading("اخیراً بازشده", "فایل‌هایی که آخرین بار استفاده شده‌اند")
-                    }
+                    Text("دسته‌بندی فایل‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
                     if (scanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     }
                 }
             }
-            if (recentFiles.isEmpty()) {
-                item {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(25.dp)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    listOf(
+                        FileCategory.IMAGES,
+                        FileCategory.VIDEOS,
+                        FileCategory.DOCUMENTS,
+                        FileCategory.AUDIO,
+                        FileCategory.APK,
+                        FileCategory.ARCHIVES
+                    ).forEach { item ->
+                        CategoryTile(
+                            item,
+                            categoryCounts[item] ?: 0,
+                            Modifier.width(104.dp),
+                            onCategory
                         )
-                        Spacer(Modifier.width(11.dp))
-                        Column {
-                            Text("هنوز فایلی باز نشده", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "فایل‌های استفاده‌شده در این بخش نمایش داده می‌شوند.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
-                }
-            } else {
-                items(recentFiles, key = { "recent_" + it.uri.toString() }) { file ->
-                    FileRowCard(file, false, false, false, { onOpenFile(file) }, {}, {})
                 }
             }
         }
 
-        if (rootFolder != null && showLargest && largestFiles.isNotEmpty()) {
+        item {
+            Text("موقعیت مکانی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(23.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column {
+                    if (showStorage) {
+                        StorageLocationRow(storageInfo, onOpenFiles)
+                    }
+                    if (showStorage && rootFolder != null) {
+                        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                    }
+                    if (rootFolder != null) {
+                        LocationRow(
+                            icon = Icons.Default.FolderOpen,
+                            title = "پوشهٔ اصلی",
+                            subtitle = if (showSummary) {
+                                cachedName(rootFolder).ifBlank { "پوشهٔ انتخاب‌شده" } + " • " +
+                                    toPersianDigits(fileCount.toString()) + " فایل، " +
+                                    toPersianDigits(folderCount.toString()) + " پوشه"
+                            } else {
+                                cachedName(rootFolder).ifBlank { "پوشهٔ انتخاب‌شده" }
+                            },
+                            trailing = null,
+                            onClick = onOpenFiles
+                        )
+                    } else {
+                        LocationRow(
+                            icon = Icons.Default.FolderOpen,
+                            title = "انتخاب پوشهٔ اصلی",
+                            subtitle = "برای دسترسی به فایل‌ها یک پوشه انتخاب کن",
+                            trailing = null,
+                            onClick = onChooseFolder
+                        )
+                    }
+                    Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                    LocationRow(
+                        icon = Icons.Default.FavoriteBorder,
+                        title = "علاقه‌مندی‌ها",
+                        subtitle = "فایل‌هایی که ذخیره کرده‌ای",
+                        trailing = toPersianDigits(favoriteCount.toString()) + " مورد",
+                        onClick = onOpenFavorites
+                    )
+                    if (showRecent) {
+                        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                        LocationRow(
+                            icon = Icons.Default.History,
+                            title = "اخیراً بازشده",
+                            subtitle = "دسترسی به فایل‌های استفاده‌شده",
+                            trailing = toPersianDigits(recentFiles.size.toString()) + " مورد",
+                            onClick = onOpenRecent
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showLargest && rootFolder != null && largestFiles.isNotEmpty()) {
             item {
                 SectionHeading("فایل‌های حجیم", "پنج فایل بزرگ در پوشهٔ انتخاب‌شده")
             }
@@ -186,11 +231,7 @@ internal fun HomeDashboard(
             }
         }
 
-        if (showStorage) {
-            item { StorageOverview(storageInfo) }
-        }
-
-        if (rootFolder != null && scanLimited) {
+        if (scanLimited) {
             item {
                 Text(
                     "به‌دلیل محدودیت ایمنی، ممکن است نمایه‌سازی همهٔ فایل‌های پوشه‌های بسیار بزرگ یا عمیق کامل نشده باشد.",
@@ -203,158 +244,80 @@ internal fun HomeDashboard(
 }
 
 @Composable
-private fun HomeFolderCard(
-    rootFolder: DocumentFile?,
-    fileCount: Int,
-    folderCount: Int,
-    scanning: Boolean,
-    showSummary: Boolean,
-    onChooseFolder: () -> Unit,
-    onOpenFiles: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(13.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (rootFolder == null) "پوشهٔ اصلی انتخاب نشده" else "پوشهٔ فعال",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    rootFolder?.let { cachedName(it).ifBlank { "حافظهٔ انتخاب‌شده" } }
-                        ?: "برای مدیریت فایل‌ها یک پوشه انتخاب کن",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (scanning) {
-                CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp)
-            }
-        }
-
-        if (rootFolder != null && showSummary) {
-            Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                HomeSummaryValue("فایل", toPersianDigits(fileCount.toString()), Modifier.weight(1f))
-                HomeSummaryValue("پوشه", toPersianDigits(folderCount.toString()), Modifier.weight(1f))
-            }
-        }
-
-        Button(
-            onClick = if (rootFolder == null) onChooseFolder else onOpenFiles,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(
-                if (rootFolder == null) Icons.Default.FolderOpen else Icons.Default.Folder,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(if (rootFolder == null) "انتخاب پوشهٔ اصلی" else "باز کردن فایل‌ها")
-            Spacer(Modifier.weight(1f))
-            Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(17.dp))
-        }
-    }
-}
-
-@Composable
-private fun HomeSummaryValue(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StorageLocationRow(info: StorageInfo, onClick: () -> Unit) {
+    val fraction = info.fraction.coerceIn(0f, 1f)
     Row(
-        modifier = modifier.padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-@Composable
-private fun StorageOverview(info: StorageInfo) {
-    val fraction = info.fraction.coerceIn(0f, 1f)
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("حافظه داخلی گوشی", fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(formatBytes(info.used), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                Text("از " + formatBytes(info.total) + " استفاده شده", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(68.dp)) {
-                CircularProgressIndicator(
-                    progress = fraction,
-                    modifier = Modifier.fillMaxSize(),
-                    strokeWidth = 5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(toPersianDigits(String.format(Locale.US, "%.0f", fraction * 100f)) + "٪", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                    Text("مصرف", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        Surface(
+            modifier = Modifier.size(43.dp),
+            shape = RoundedCornerShape(11.dp),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.PhoneAndroid, contentDescription = null, modifier = Modifier.size(24.dp))
             }
         }
-        LinearProgressIndicator(
-            progress = fraction,
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            StorageLegend("اشغال‌شده", formatBytes(info.used), MaterialTheme.colorScheme.primary)
-            StorageLegend("فضای آزاد", formatBytes(info.free), MaterialTheme.colorScheme.secondary)
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("ذخیره‌ساز داخلی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                formatBytes(info.used) + " از " + formatBytes(info.total) + " استفاده شده",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            LinearProgressIndicator(
+                progress = fraction,
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
         }
-        Text(
-            "این آمار مربوط به حافظهٔ داخلی گوشی است و کارت حافظه یا پوشهٔ انتخاب‌شده را جداگانه اندازه‌گیری نمی‌کند.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun StorageLegend(label: String, value: String, tint: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(formatBytes(info.free), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("آزاد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Spacer(Modifier.width(6.dp))
-        Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun LocationRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    trailing: String?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (!trailing.isNullOrBlank()) {
+            Text(trailing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+        }
+        Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 private fun categoryTint(category: FileCategory): Color = when (category) {
-    FileCategory.IMAGES -> Color(0xFFE66A91)
-    FileCategory.VIDEOS -> Color(0xFF9275E8)
-    FileCategory.AUDIO -> Color(0xFF4FAF83)
-    FileCategory.DOCUMENTS -> Color(0xFF4F94D5)
-    FileCategory.APK -> Color(0xFFE4A33A)
-    FileCategory.ARCHIVES -> Color(0xFF6E8EAB)
-    else -> Color(0xFFFFB52E)
+    FileCategory.IMAGES -> Color(0xFF55B98B)
+    FileCategory.VIDEOS -> Color(0xFFF2A43A)
+    FileCategory.AUDIO -> Color(0xFF9A72E8)
+    FileCategory.DOCUMENTS -> Color(0xFF4F9DE7)
+    FileCategory.APK -> Color(0xFF56A4A8)
+    FileCategory.ARCHIVES -> Color(0xFFE18C54)
+    else -> Color(0xFF8A9BAE)
 }
 
 @Composable
@@ -362,26 +325,23 @@ private fun CategoryTile(category: FileCategory, count: Int, modifier: Modifier,
     val tint = categoryTint(category)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(17.dp))
+            .background(MaterialTheme.colorScheme.surface)
             .clickable { onClick(category) }
-            .padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalAlignment = Alignment.Start
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                shape = RoundedCornerShape(11.dp),
-                color = tint.copy(alpha = 0.14f),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                }
+        Surface(
+            shape = RoundedCornerShape(13.dp),
+            color = tint.copy(alpha = 0.18f),
+            modifier = Modifier.size(49.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(29.dp))
             }
-            Spacer(Modifier.weight(1f))
-            Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(17.dp))
         }
-        Text(category.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Text("$count مورد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(category.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -702,6 +662,48 @@ private fun FileGridCard(
 private fun FileIconBox(icon: ImageVector, folder: Boolean, size: Dp = 44.dp) {
     Surface(Modifier.size(size), shape = RoundedCornerShape(15.dp), color = if (folder) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = if (folder) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(size * 0.52f)) }
+    }
+}
+
+@Composable
+internal fun RecentFilesScreen(
+    modifier: Modifier,
+    files: List<DocumentFile>,
+    onOpen: (DocumentFile) -> Unit,
+    onClear: () -> Unit
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SectionHeading("اخیراً بازشده", "فایل‌هایی که آخرین بار استفاده شده‌اند")
+                }
+                if (files.isNotEmpty()) {
+                    TextButton(onClick = onClear) { Text("پاک‌کردن") }
+                }
+            }
+        }
+        if (files.isEmpty()) {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 42.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("هنوز فایلی باز نشده", fontWeight = FontWeight.SemiBold)
+                    Text("فایل‌های استفاده‌شده در این بخش نمایش داده می‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else {
+            items(files, key = { "recent_screen_" + it.uri.toString() }) { file ->
+                FileRowCard(file, false, false, false, { onOpen(file) }, {}, {})
+            }
+        }
     }
 }
 
