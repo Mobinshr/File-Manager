@@ -1,4 +1,4 @@
-name: File Manager Android CI and Latest Release
+name: File Manager Android Release
 
 on:
   push:
@@ -9,18 +9,14 @@ on:
       - '*.gradle'
       - '*.gradle.kts'
       - 'gradle.properties'
-      - '.github/workflows/android.yml'
-      - 'README.md'
-      - 'QUALITY.md'
-      - '.github/scripts/**'
-      - '.github/workflows/qa.yml'
-  workflow_dispatch:
+      - 'gradlew'
+      - 'gradlew.bat'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: file-manager-android-release
+  group: file-manager-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,69 +31,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify release version and README metadata
+      - name: Require a version bump for app and build changes
         env:
           BASE_REF: ${{ github.event.before }}
-        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --apk-prefix file-manager --base-ref "$BASE_REF"
+        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle.kts --base-ref "$BASE_REF"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
       - name: Install Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Run file manager model tests
         run: gradle :app:testDebugUnitTest
+
       - name: Test release metadata validator
         run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
-      - name: Enable KVM access for Android Emulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -e /dev/kvm ]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-            sudo udevadm control --reload-rules
-            sudo udevadm trigger --name-match=kvm
-          fi
-          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo "KVM hardware acceleration is available."
-          else
-            echo "KVM is unavailable; enabling the emulator software-emulation fallback."
-            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
-          fi
-      - name: Prepare temporary CI debug keystore
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-      - name: Run Android 10 instrumented file-operation tests
-        if: github.event_name == 'workflow_dispatch'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          disable-animations: true
-          emulator-boot-timeout: 900
-          script: gradle :app:connectedDebugAndroidTest
+
       - name: Compile Kotlin source before signing
         run: gradle :app:compileReleaseKotlin
+
       - name: Restore permanent Mobin Apps signing key
         env:
           MOBIN_APPS_SIGNING_BUNDLE: ${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
@@ -151,12 +116,6 @@ jobs:
                "-alias", values["ANDROID_KEY_ALIAS"]],
               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
           )
-          subprocess.run(
-              ["keytool", "-list", "-keystore", str(path),
-               "-storepass", values["ANDROID_KEYSTORE_PASSWORD"],
-               "-alias", values["ANDROID_KEY_ALIAS"]],
-              check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-          )
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               for key, value in values.items():
                   if "\n" in value or "\r" in value:
@@ -167,12 +126,12 @@ jobs:
 
       - name: Build optimized release APK
         run: gradle :app:assembleRelease
+
       - name: Apply permanent Mobin Apps V1/V2/V3 signature
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          # Ask apksigner to emit all legacy schemes; the APK manifest remains minSdk 29.
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
             --ks "$ANDROID_KEYSTORE_PATH" \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
@@ -185,7 +144,9 @@ jobs:
             --out "$RUNNER_TEMP/file-manager-signed.apk" \
             "$APK"
           mv "$RUNNER_TEMP/file-manager-signed.apk" "$APK"
+
       - name: Verify APK package, version, minimum Android and signature
+        shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
@@ -209,6 +170,7 @@ jobs:
           APK_BYTES="$(stat -c '%s' "$APK")"
           echo "Optimized APK size: $APK_BYTES bytes"
           echo "File Manager release APK package, version, Android 10 minimum and signature verified."
+
       - name: Upload optimized release APK
         uses: actions/upload-artifact@v4
         with:
@@ -220,18 +182,23 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Download APK
         uses: actions/download-artifact@v4
         with:
           name: File-Manager-APK
           path: release-assets
-      - name: Publish single-APK release
+
+      - name: Create immutable release and retain the latest three
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+        shell: bash
         run: |
           set -euo pipefail
           VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts)
@@ -241,9 +208,8 @@ jobs:
           TAG="v$VERSION_NAME"
 
           NOTES=$(cat <<EOF
-          - آیکون لانچر فقط از خودِ پوشهٔ زرد ساخته شد؛ قاب و پس‌زمینهٔ تصویر اصلی حذف شدند.
-          - پوشه در مرکز آیکون بزرگ‌نمایی شد و با حاشیهٔ مناسب برای نمایش لانچر آماده شد.
-          - بسته نصب با امضای V1، V2 و V3 و گواهی ثابت Mobin Apps بررسی می‌شود.
+          - پوشهٔ زرد به‌عنوان آیکون اصلی برنامه استفاده شده است.
+          - بستهٔ نصب با امضای V1، V2 و V3 و گواهی ثابت Mobin Apps بررسی شده است.
           App version: $VERSION_NAME
           Version code: $VERSION_CODE
           Package: com.mobin.tigerfiles
@@ -252,26 +218,62 @@ jobs:
           EOF
           )
 
-          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            while IFS= read -r asset; do
-              [ -z "$asset" ] && continue
-              if [[ "$asset" == *.apk && "$asset" != "app-release.apk" ]]; then
-                gh release delete-asset "$TAG" "$asset" --repo "$REPOSITORY" --yes
-              fi
-            done < <(gh release view "$TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')
-            gh release upload "$TAG" release-assets/app-release.apk --repo "$REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$REPOSITORY" --title "File Manager $TAG" --notes "$NOTES" --latest
+          if RELEASE_JSON="$(gh api "repos/$REPOSITORY/releases/tags/$TAG" 2>&1)"; then
+            ASSET_NAMES="$(jq -r '[.assets[].name] | sort | join("\n")' <<< "$RELEASE_JSON")"
+            if [[ "$ASSET_NAMES" != "app-release.apk" ]]; then
+              echo "::error::Release $TAG already exists but does not contain exactly one app-release.apk asset. Refusing to rewrite it."
+              exit 1
+            fi
+            echo "Release $TAG already exists and is valid; immutable duplicate publication skipped."
           else
+            API_ERROR="$RELEASE_JSON"
+            if [[ "$API_ERROR" != *"(HTTP 404)"* ]]; then
+              echo "::error::Unable to query release $TAG; refusing to treat an API/auth/network error as a missing release."
+              printf '%s\n' "$API_ERROR" >&2
+              exit 1
+            fi
+
+            if TAG_JSON="$(gh api "repos/$REPOSITORY/git/ref/tags/$TAG" 2>&1)"; then
+              echo "::error::Tag $TAG exists without a GitHub Release. Refusing to move or overwrite this tag."
+              printf '%s\n' "$TAG_JSON" >&2
+              exit 1
+            else
+              TAG_ERROR="$TAG_JSON"
+              if [[ "$TAG_ERROR" != *"(HTTP 404)"* ]]; then
+                echo "::error::Unable to verify whether tag $TAG exists; refusing to publish."
+                printf '%s\n' "$TAG_ERROR" >&2
+                exit 1
+              fi
+            fi
+
             gh release create "$TAG" release-assets/app-release.apk \
               --repo "$REPOSITORY" \
+              --target "$GITHUB_SHA" \
               --title "File Manager $TAG" \
               --notes "$NOTES" \
               --latest
+            echo "Created immutable release $TAG."
           fi
 
-          while IFS= read -r old_tag; do
+          FINAL_ASSETS="$(gh release view "$TAG" --repo "$REPOSITORY" --json assets --jq '[.assets[].name] | sort | join("\n")')"
+          if [[ "$FINAL_ASSETS" != "app-release.apk" ]]; then
+            echo "::error::Release $TAG does not contain exactly one app-release.apk asset."
+            exit 1
+          fi
+
+          mapfile -t EXPIRED_TAGS < <(
+            gh release list --repo "$REPOSITORY" --limit 1000 \
+              --json tagName,isDraft,isPrerelease,createdAt \
+              --jq '[.[] | select(.isDraft == false and .isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName'
+          )
+          for old_tag in "${EXPIRED_TAGS[@]}"; do
             [ -z "$old_tag" ] && continue
-            if [ "$old_tag" != "$TAG" ]; then
-              gh release delete "$old_tag" --repo "$REPOSITORY" --cleanup-tag --yes || true
+            if [[ "$old_tag" == "$TAG" ]]; then
+              echo "::error::The newly published release was unexpectedly outside the newest three releases."
+              exit 1
             fi
-          done < <(gh release list --repo "$REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')
+            echo "Removing expired stable release $old_tag (retaining the newest three)."
+            gh release delete "$old_tag" --repo "$REPOSITORY" --cleanup-tag --yes
+          done
+
+          echo "Release retention verified: newest three stable releases are retained."
