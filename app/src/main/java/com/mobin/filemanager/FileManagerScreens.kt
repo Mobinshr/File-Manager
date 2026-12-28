@@ -95,8 +95,8 @@ internal fun HomeDashboard(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             TextField(
@@ -140,7 +140,7 @@ internal fun HomeDashboard(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
                         FileCategory.IMAGES,
@@ -153,7 +153,7 @@ internal fun HomeDashboard(
                         CategoryTile(
                             item,
                             categoryCounts[item] ?: 0,
-                            Modifier.width(104.dp),
+                            Modifier.width(92.dp),
                             onCategory
                         )
                     }
@@ -285,26 +285,21 @@ private fun StorageLocationRow(info: StorageInfo, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LocationRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    trailing: String?,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+private fun LocationRow(icon: ImageVector, title: String, subtitle: String, trailing: String?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(Modifier.size(38.dp), RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!trailing.isNullOrBlank()) {
-            Text(trailing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
+            Text(trailing, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(6.dp))
         }
         Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -323,25 +318,15 @@ private fun categoryTint(category: FileCategory): Color = when (category) {
 @Composable
 private fun CategoryTile(category: FileCategory, count: Int, modifier: Modifier, onClick: (FileCategory) -> Unit) {
     val tint = categoryTint(category)
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(17.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable { onClick(category) }
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-        horizontalAlignment = Alignment.Start
-    ) {
-        Surface(
-            shape = RoundedCornerShape(13.dp),
-            color = tint.copy(alpha = 0.18f),
-            modifier = Modifier.size(49.dp)
-        ) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).clickable { onClick(category) }.padding(horizontal = 10.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.Start) {
+        Surface(shape = RoundedCornerShape(12.dp), color = tint.copy(alpha = 0.13f), modifier = Modifier.size(42.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(29.dp))
+                Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
             }
         }
-        Text(category.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(category.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(toPersianDigits(count.toString()) + " مورد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -421,13 +406,13 @@ internal fun BrowserScreen(
         TextField(
             value = query,
             onValueChange = onQuery,
-            modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f), RoundedCornerShape(18.dp)),
+            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text("جستجو در پوشه‌های انتخاب‌شده") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, contentDescription = "پاک کردن") } },
-            shape = RoundedCornerShape(18.dp),
-            colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f), unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.56f), focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent)
+            shape = RoundedCornerShape(16.dp),
+            colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = MaterialTheme.colorScheme.primary)
         )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -569,91 +554,64 @@ private fun ActionChip(label: String, icon: ImageVector, onClick: () -> Unit) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FileRowCard(
-    file: DocumentFile,
-    selected: Boolean,
-    favorite: Boolean,
-    grid: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onDetails: () -> Unit = {}
-) {
+private fun FileRowCard(file: DocumentFile, selected: Boolean, favorite: Boolean, grid: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onToggleFavorite: () -> Unit, onDetails: () -> Unit = {}) {
     val folder = cachedIsDirectory(file)
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent)
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FileIconBox(fileIcon(file), folder, 40.dp)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else Color.Transparent)
+            .padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            FileIconBox(fileIcon(file), folder, 38.dp)
             Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(cachedName(file).ifBlank { "بدون نام" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (folder) "پوشه" else formatBytes(cachedLength(file)) + "  •  " + friendlyFileType(file),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(cachedName(file).ifBlank { "بدون نام" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (folder) "پوشه" else formatBytes(cachedLength(file)) + " • " + friendlyFileType(file), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (selected) {
                 Icon(Icons.Default.Check, contentDescription = "انتخاب شده", tint = MaterialTheme.colorScheme.primary)
             } else {
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "علاقه‌مندی", tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(modifier = Modifier.size(40.dp), onClick = onToggleFavorite) {
+                    Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "علاقه‌مندی",
+                        tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                 }
-                IconButton(onClick = onDetails) { Icon(Icons.Default.Info, contentDescription = "جزئیات") }
+                IconButton(modifier = Modifier.size(40.dp), onClick = onDetails) {
+                    Icon(Icons.Default.Info, contentDescription = "جزئیات", modifier = Modifier.size(19.dp))
+                }
             }
         }
-        Divider(
-            modifier = Modifier.padding(start = 54.dp),
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.10f),
-            thickness = 0.7.dp
-        )
+        Divider(modifier = Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), thickness = 0.7.dp)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FileGridCard(
-    file: DocumentFile,
-    selected: Boolean,
-    favorite: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onDetails: () -> Unit
-) {
+private fun FileGridCard(file: DocumentFile, selected: Boolean, favorite: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onToggleFavorite: () -> Unit, onDetails: () -> Unit) {
     val folder = cachedIsDirectory(file)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(13.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent)
-            .padding(9.dp)
-    ) {
+    val cardShape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(cardShape)
+        .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), cardShape)
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FileIconBox(fileIcon(file), folder, 42.dp)
+            FileIconBox(fileIcon(file), folder, 40.dp)
             Spacer(Modifier.weight(1f))
             if (selected) {
                 Icon(Icons.Default.Check, contentDescription = "انتخاب شده", tint = MaterialTheme.colorScheme.primary)
             } else {
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "علاقه‌مندی", tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(modifier = Modifier.size(36.dp), onClick = onToggleFavorite) {
+                    Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "علاقه‌مندی",
+                        tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onDetails) { Icon(Icons.Default.MoreVert, contentDescription = "جزئیات") }
+                IconButton(modifier = Modifier.size(36.dp), onClick = onDetails) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "جزئیات", modifier = Modifier.size(18.dp))
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(cachedName(file).ifBlank { "بدون نام" }, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(9.dp))
+        Text(cachedName(file).ifBlank { "بدون نام" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Text(if (folder) "پوشه" else formatBytes(cachedLength(file)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -777,9 +735,9 @@ internal fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        SectionHeading("تنظیمات File Manager", "رفتار برنامه و بخش‌های صفحهٔ اصلی را شخصی‌سازی کن")
+        SectionHeading("تنظیمات", "مدیریت رفتار و ظاهر برنامه")
 
         SettingsGroup("رفتار فایل‌ها", Icons.Default.Tune) {
             SettingsSwitchRow(
@@ -920,110 +878,76 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsGroup(
-    title: String,
-    icon: ImageVector,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.width(8.dp))
+private fun SettingsGroup(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(modifier = Modifier.size(31.dp), shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                }
+            }
+            Spacer(Modifier.width(9.dp))
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
-        Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f), thickness = 0.8.dp)
+        Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f), thickness = 0.8.dp)
         content()
     }
 }
 
 @Composable
-private fun SettingsSwitchRow(
-    title: String,
-    description: String,
-    icon: ImageVector,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+private fun SettingsSwitchRow(title: String, description: String, icon: ImageVector, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(7.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
 @Composable
-private fun SettingsSortRow(
-    sortMode: SortMode,
-    onSortMode: (SortMode) -> Unit
-) {
+private fun SettingsSortRow(sortMode: SortMode, onSortMode: (SortMode) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Sort, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Sort, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("مرتب‌سازی پیش‌فرض", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text("ترتیب اولیهٔ فایل‌ها در فهرست", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("مرتب‌سازی پیش‌فرض", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text("ترتیب اولیهٔ فایل‌ها در فهرست", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            TextButton(onClick = { expanded = true }) {
+            TextButton(onClick = { expanded = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(sortMode.label)
                 Icon(Icons.Default.ExpandMore, contentDescription = null)
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             SortMode.values().forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(mode.label) },
-                    leadingIcon = {
-                        if (mode == sortMode) Icon(Icons.Default.Check, contentDescription = null)
-                    },
-                    onClick = {
-                        onSortMode(mode)
-                        expanded = false
-                    }
-                )
+                DropdownMenuItem(text = { Text(mode.label) }, leadingIcon = { if (mode == sortMode) Icon(Icons.Default.Check, contentDescription = null) },
+                    onClick = { onSortMode(mode); expanded = false })
             }
         }
     }
 }
 
 @Composable
-private fun SettingsActionRow(
-    title: String,
-    description: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-    ) {
+private fun SettingsActionRow(title: String, description: String, icon: ImageVector, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 5.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                Text(description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(modifier = Modifier.size(32.dp), shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                }
             }
-            Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }

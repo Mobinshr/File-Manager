@@ -610,8 +610,8 @@ private fun FileManagerApp() {
                             if (screen == AppScreen.HOME) "مرور" else screen.label,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.End,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleMedium
                         )
                     },
                     navigationIcon = {
@@ -693,7 +693,7 @@ private fun FileManagerApp() {
                 Column {
                     Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f), thickness = 0.7.dp)
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.background,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         tonalElevation = 0.dp
                     ) {
@@ -701,7 +701,7 @@ private fun FileManagerApp() {
                             val icon = when (item) {
                                 AppScreen.RECENT -> Icons.Default.History
                                 AppScreen.HOME -> Icons.Default.Folder
-                                AppScreen.SETTINGS -> Icons.Default.Person
+                                AppScreen.SETTINGS -> Icons.Default.Settings
                                 AppScreen.FILES -> Icons.Default.FolderOpen
                                 AppScreen.FAVORITES -> Icons.Default.Favorite
                             }
