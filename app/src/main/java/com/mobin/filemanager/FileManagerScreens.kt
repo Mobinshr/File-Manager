@@ -554,7 +554,6 @@ private fun ActionChip(label: String, icon: ImageVector, onClick: () -> Unit) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileRowCard(file: DocumentFile, selected: Boolean, favorite: Boolean, grid: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onToggleFavorite: () -> Unit, onDetails: () -> Unit = {}) {
     val folder = cachedIsDirectory(file)
@@ -585,7 +584,6 @@ private fun FileRowCard(file: DocumentFile, selected: Boolean, favorite: Boolean
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileGridCard(file: DocumentFile, selected: Boolean, favorite: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onToggleFavorite: () -> Unit, onDetails: () -> Unit) {
