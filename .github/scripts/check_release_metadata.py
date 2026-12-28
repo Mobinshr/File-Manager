@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Android release metadata and require monotonic release versions."""
+"""Validate Android metadata and require a bump for every app/build input change."""
 from __future__ import annotations
 
 import argparse
@@ -45,12 +45,70 @@ def validate_version_bump(current: tuple[str, int], previous: tuple[str, int]) -
         )
 
 
+def is_release_input(path: str) -> bool:
+    """Return whether a changed path can affect the produced Android APK."""
+    normalized = path.replace("\\", "/")
+    if normalized.startswith(("app/", "gradle/")):
+        return True
+    if normalized in {"gradle.properties", "gradlew", "gradlew.bat"}:
+        return True
+    return "/" not in normalized and (
+        normalized.endswith(".gradle") or normalized.endswith(".gradle.kts")
+    )
+
+
+def read_changed_paths(base_ref: str | None) -> set[str]:
+    refs: list[str] = []
+    if base_ref and not re.fullmatch(r"0+", base_ref):
+        refs.append(base_ref)
+    refs.append("HEAD^")
+
+    for ref in dict.fromkeys(refs):
+        result = subprocess.run(
+            ["git", "diff", "--name-only", "--no-renames", ref, "HEAD"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            return {line.strip() for line in result.stdout.splitlines() if line.strip()}
+
+    if base_ref and not re.fullmatch(r"0+", base_ref):
+        raise ValueError(f"Could not compare changed files against base commit {base_ref}")
+    return set()
+
+
+def validate_release_input_changes(
+    current: tuple[str, int],
+    previous: tuple[str, int] | None,
+    changed_paths: set[str],
+) -> list[str]:
+    release_changes = sorted(path for path in changed_paths if is_release_input(path))
+    if not release_changes:
+        return []
+
+    if previous is None:
+        raise ValueError(
+            "App/build inputs changed, but the previous release metadata could not be read; "
+            "refusing to build an unverified release."
+        )
+    if current == previous:
+        examples = ", ".join(release_changes[:5])
+        raise ValueError(
+            "App/build inputs changed without a version bump. Increase both versionName "
+            f"and versionCode in app/build.gradle.kts. Changed paths: {examples}"
+        )
+
+    validate_version_bump(current, previous)
+    return release_changes
+
+
 def read_previous_metadata(gradle_path: Path, base_ref: str | None) -> tuple[str, int] | None:
     refs: list[str] = []
     if base_ref and not re.fullmatch(r"0+", base_ref):
         refs.append(base_ref)
     refs.append("HEAD^")
-    for ref in refs:
+    for ref in dict.fromkeys(refs):
         result = subprocess.run(
             ["git", "show", f"{ref}:{gradle_path.as_posix()}"],
             check=False,
@@ -82,21 +140,23 @@ def main() -> int:
         current = parse_release_metadata(gradle_path.read_text(encoding="utf-8"))
         if args.apk_prefix and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.apk_prefix):
             raise ValueError("--apk-prefix must be a lowercase hyphenated slug")
+
+        changed_paths = read_changed_paths(args.base_ref)
         previous = read_previous_metadata(gradle_path, args.base_ref)
-        if previous is not None:
-            if current == previous:
-                print(
-                    f"Release metadata unchanged: {current[0]} "
-                    f"(versionCode {current[1]}); no version bump is required."
-                )
-            else:
-                validate_version_bump(current, previous)
-                print(
-                    f"Version bump verified: {previous[0]} ({previous[1]}) -> "
-                    f"{current[0]} ({current[1]})."
-                )
+        release_changes = validate_release_input_changes(current, previous, changed_paths)
+
+        if release_changes:
+            validate_version_bump(current, previous)
+            print(
+                f"Release bump verified for {len(release_changes)} app/build input file(s): "
+                f"{previous[0]} ({previous[1]}) -> {current[0]} ({current[1]})."
+            )
         else:
-            print("No prior Gradle metadata commit was available; syntax and positive versionCode verified.")
+            print(
+                f"No app/build input changes detected; version bump not required. "
+                f"Current version: {current[0]} (versionCode {current[1]})."
+            )
+
         print(f"Gradle application metadata verified: {current[0]} (versionCode {current[1]}).")
         return 0
     except (OSError, ValueError) as error:
